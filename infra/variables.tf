@@ -63,7 +63,7 @@ variable "enable_cloudfront_free_plan" {
 variable "github_repository" {
   description = "GitHub repository in 'owner/repo' format allowed to assume the deploy role via OIDC."
   type        = string
-  default     = "marcinjurczak/marcinjurczak.github.io"
+  default     = "marcinjurczak/jurczak.live"
 
   validation {
     condition     = can(regex("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$", var.github_repository))

@@ -1,6 +1,6 @@
 # Portfolio - Marcin Jurczak
 
-Personal portfolio website for **Marcin Jurczak** (Site Reliability & DevOps Engineer), published on GitHub Pages at **[marcinjurczak.github.io](https://marcinjurczak.github.io/)**.
+Personal portfolio website for **Marcin Jurczak** (Site Reliability & DevOps Engineer), hosted on AWS (S3 + CloudFront) at **[jurczak.live](https://jurczak.live/)**.
 
 Designed as a lightweight, dark-mode, terminal/TUI-inspired static site with keyboard-first navigation and HTMX-powered interactions.
 

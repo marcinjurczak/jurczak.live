@@ -25,7 +25,7 @@ include_www  = false
 enable_cloudfront_free_plan = true
 
 # GitHub Actions OIDC deploy permissions
-github_repository           = "marcinjurczak/marcinjurczak.github.io"
+github_repository           = "marcinjurczak/jurczak.live"
 github_branch               = "main"
 github_repository_owner_id  = "" # Optional: numeric GitHub owner ID if OIDC sub includes @<owner_id>
 github_repository_id        = "" # Optional: numeric GitHub repo ID if OIDC sub includes @<repo_id>
