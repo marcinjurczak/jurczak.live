@@ -3,7 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Marcin Jurczak — DevOps & Infrastructure Engineer</title>
+  <title>Marcin Jurczak — Site Reliability &amp; DevOps Engineer</title>
+  <meta
+    name="description"
+    content="Marcin Jurczak — Site Reliability & DevOps Engineer in Gdańsk, Poland. AWS, Terraform, Ansible, Kubernetes, CI/CD, and observability."
+  />
+
+  <!-- Terminal SVG Favicon -->
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
 
   <!-- JetBrains Mono from Google Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -101,11 +108,14 @@
           Marcin Jurczak
         </h1>
         <p class="mt-1.5 text-sm text-muted">
-          DevOps &amp; Infrastructure Engineer
+          Site Reliability Engineer
         </p>
         <p class="mt-3 text-xs text-muted flex items-center gap-2">
           <span class="inline-block w-2 h-2 rounded-full bg-cyan" aria-hidden="true"></span>
           <span>Gdańsk, Poland</span>
+        </p>
+        <p class="mt-1.5 text-xs text-subtle">
+          6+ yrs · AWS SAA-C03
         </p>
       </header>
 
@@ -121,11 +131,20 @@
           <span class="nav-label">overview</span>
         </a>
         <a
+          href="#experience"
+          data-nav-target="experience"
+          class="nav-item group flex items-center gap-3 text-muted hover:text-ink transition-colors duration-150"
+        >
+          <span class="nav-idx text-subtle group-hover:text-muted text-xs">02</span>
+          <span class="text-subtle">/</span>
+          <span class="nav-label">experience</span>
+        </a>
+        <a
           href="#projects"
           data-nav-target="projects"
           class="nav-item group flex items-center gap-3 text-muted hover:text-ink transition-colors duration-150"
         >
-          <span class="nav-idx text-subtle group-hover:text-muted text-xs">02</span>
+          <span class="nav-idx text-subtle group-hover:text-muted text-xs">03</span>
           <span class="text-subtle">/</span>
           <span class="nav-label">projects</span>
         </a>
@@ -134,7 +153,7 @@
           data-nav-target="stack"
           class="nav-item group flex items-center gap-3 text-muted hover:text-ink transition-colors duration-150"
         >
-          <span class="nav-idx text-subtle group-hover:text-muted text-xs">03</span>
+          <span class="nav-idx text-subtle group-hover:text-muted text-xs">04</span>
           <span class="text-subtle">/</span>
           <span class="nav-label">stack</span>
         </a>
@@ -143,7 +162,7 @@
           data-nav-target="contact"
           class="nav-item group flex items-center gap-3 text-muted hover:text-ink transition-colors duration-150"
         >
-          <span class="nav-idx text-subtle group-hover:text-muted text-xs">04</span>
+          <span class="nav-idx text-subtle group-hover:text-muted text-xs">05</span>
           <span class="text-subtle">/</span>
           <span class="nav-label">contact</span>
         </a>
@@ -156,7 +175,7 @@
           <span>navigate</span>
         </div>
         <div class="flex items-center justify-between">
-          <span><kbd class="text-muted">1</kbd>–<kbd class="text-muted">4</kbd></span>
+          <span><kbd class="text-muted">1</kbd>–<kbd class="text-muted">5</kbd></span>
           <span>jump</span>
         </div>
         <button
@@ -183,17 +202,117 @@
           about
         </span>
         <p class="text-sm md:text-[15px] leading-relaxed text-ink/90">
-          I design and operate resilient cloud infrastructure, Kubernetes platforms, and
-          automated GitOps delivery pipelines. My work centers on Infrastructure as Code,
-          declarative cluster management, and full-stack observability—building systems that
-          are reproducible, secure by default, and calm to operate in production.
+          Site Reliability / DevOps Engineer with 6+ years of experience designing scalable
+          CI/CD platforms, automating infrastructure as code, and keeping production systems
+          observable and reliable. Hands-on with AWS, Terraform, Ansible, Kubernetes, Linux,
+          and observability stacks (Datadog, Prometheus, Grafana, Loki) across enterprise
+          environments and a GitOps-managed bare-metal cluster.
         </p>
+
+        <div class="mt-5 pt-5 border-t border-hairline space-y-2 text-xs">
+          <div class="grid grid-cols-1 sm:grid-cols-[110px_1fr] gap-0.5 sm:gap-4 items-baseline">
+            <span class="text-subtle">certification</span>
+            <span class="text-muted">
+              <a
+                href="https://www.credly.com/badges/2c85200c-bd9f-405f-98a4-2fa6fd13abca/public_url"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="text-ink hover:text-cyan transition-colors"
+              >AWS Certified Solutions Architect – Associate (SAA-C03) ↗</a>
+            </span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-[110px_1fr] gap-0.5 sm:gap-4 items-baseline">
+            <span class="text-subtle">education</span>
+            <span class="text-muted">M.Sc. &amp; B.Sc. Computer Science — Gdańsk University of Technology</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-[110px_1fr] gap-0.5 sm:gap-4 items-baseline">
+            <span class="text-subtle">languages</span>
+            <span class="text-muted">Polish (Native), English (C1)</span>
+          </div>
+        </div>
       </section>
 
-      <!-- 02: PROJECTS -->
+      <!-- 02: EXPERIENCE -->
+      <section
+        id="experience"
+        data-section-index="1"
+        class="tui-box relative border border-hairline rounded-[2px] px-6 py-7 md:px-8 md:py-8 scroll-mt-24"
+      >
+        <span class="tui-legend absolute -top-2.5 left-4 bg-bg px-2 text-xs text-muted tracking-wide transition-colors">
+          experience
+        </span>
+
+        <!-- Role 1: Hapag-Lloyd -->
+        <article class="space-y-3">
+          <div class="flex flex-wrap items-baseline justify-between gap-2">
+            <div>
+              <h2 class="text-base font-semibold text-ink">Site Reliability Engineer</h2>
+              <p class="text-xs text-cyan mt-0.5">Hapag-Lloyd Knowledge Center</p>
+            </div>
+            <span class="text-xs text-subtle">Mar 2025 – Present</span>
+          </div>
+
+          <ul class="space-y-2 text-sm leading-relaxed text-muted">
+            <li>
+              <span class="text-subtle mr-2">–</span>Built a team-wide AWS GitLab Runner fleet with Terraform &amp; EC2 Auto Scaling (persistent manager, warm worker, up to 8 ephemeral Spot workers).
+            </li>
+            <li>
+              <span class="text-subtle mr-2">–</span>Built version-controlled Datadog dashboards and monitors across 72 WebSphere servers and ~50k queries/s DB2 APM telemetry; led production incident investigations and postmortems.
+            </li>
+            <li>
+              <span class="text-subtle mr-2">–</span>Built an LLM-assisted release risk pipeline on AWS ECS Fargate (70–150 MRs/release), cut WAR deploy times from 22 to 6 min, and added Trivy IaC security gates in GitLab CI.
+            </li>
+          </ul>
+        </article>
+
+        <hr class="my-6 border-t border-hairline" />
+
+        <!-- Role 2: Intel Engineer -->
+        <article class="space-y-3">
+          <div class="flex flex-wrap items-baseline justify-between gap-2">
+            <div>
+              <h2 class="text-base font-semibold text-ink">Infrastructure &amp; DevOps Engineer</h2>
+              <p class="text-xs text-cyan mt-0.5">Intel Technology Poland</p>
+            </div>
+            <span class="text-xs text-subtle">Jul 2022 – Dec 2024</span>
+          </div>
+
+          <ul class="space-y-2 text-sm leading-relaxed text-muted">
+            <li>
+              <span class="text-subtle mr-2">–</span>Operated a ~64-executor self-hosted GitHub Actions fleet (Linux &amp; Windows) running ~60–75 daily Dockerized cross-compilation runs, alongside Kubernetes ARC runners for lightweight workflows.
+            </li>
+            <li>
+              <span class="text-subtle mr-2">–</span>Established Coverity static analysis gates in CI (300+ critical bugs caught) and parallelized multi-platform SDK builds across 6 target OSes (Linux, Windows, ESXi, EFI, FreeBSD, Solaris).
+            </li>
+            <li>
+              <span class="text-subtle mr-2">–</span>Modernized legacy EFI (UDK2010 → EDK2) and ESXi (6.3 → 9.0) toolchains, authored CI/CD guides, and hardened runner reliability with job timeouts and health checks.
+            </li>
+          </ul>
+        </article>
+
+        <hr class="my-6 border-t border-hairline" />
+
+        <!-- Role 3: Intel Intern -->
+        <article class="space-y-2.5">
+          <div class="flex flex-wrap items-baseline justify-between gap-2">
+            <div>
+              <h2 class="text-base font-semibold text-ink">Software Development Intern</h2>
+              <p class="text-xs text-cyan mt-0.5">Intel Technology Poland</p>
+            </div>
+            <span class="text-xs text-subtle">Mar 2020 – Jun 2022</span>
+          </div>
+
+          <p class="text-sm leading-relaxed text-muted">
+            Automated migration of 30+ legacy repositories from TeamForge to GitHub with a custom
+            Bash toolkit, and designed Jenkins CI pipelines across 8 SDK and tool repositories.
+          </p>
+        </article>
+      </section>
+
+      <!-- 03: PROJECTS -->
       <section
         id="projects"
-        data-section-index="1"
+        data-section-index="2"
         class="tui-box relative border border-hairline rounded-[2px] px-6 py-7 md:px-8 md:py-8 scroll-mt-24"
       >
         <span class="tui-legend absolute -top-2.5 left-4 bg-bg px-2 text-xs text-muted tracking-wide transition-colors">
@@ -206,17 +325,20 @@
             <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
               <h2 class="text-base font-semibold text-ink">homelab</h2>
               <div class="flex flex-wrap gap-1.5 text-xs">
-                <span class="text-cyan">[k8s]</span>
+                <span class="text-cyan">[k3s]</span>
                 <span class="text-lavender">[fluxcd]</span>
                 <span class="text-cyan">[sops]</span>
                 <span class="text-lavender">[traefik]</span>
+                <span class="text-cyan">[ansible]</span>
               </div>
             </div>
+            <span class="text-xs text-subtle">2024 – Present</span>
           </div>
 
           <p class="text-sm leading-relaxed text-muted">
-            Declarative GitOps-managed Kubernetes homelab with automated deployments,
-            encrypted secrets, and observability.
+            Multi-architecture bare-metal k3s cluster (7 nodes, 180+ pods) managed via FluxCD
+            GitOps, running 8 CloudNativePG PostgreSQL clusters on Longhorn replicated NVMe
+            storage with full observability and automated CI validation.
           </p>
 
           <div class="flex flex-wrap items-center gap-4 pt-1 text-xs">
@@ -244,34 +366,106 @@
           <div id="homelab-details" class="empty:hidden"></div>
         </article>
 
-        <!-- Hairline Divider -->
         <hr class="my-6 border-t border-hairline" />
 
-        <!-- Project 2: Placeholder Slot -->
-        <article class="space-y-2.5 opacity-80">
+        <!-- Project 2: Open Source Contribution (Seerr Helm Chart) -->
+        <article class="space-y-2.5">
           <div class="flex flex-wrap items-baseline justify-between gap-2">
             <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <h2 class="text-base font-semibold text-ink">cloud-iac-modules</h2>
+              <h2 class="text-base font-semibold text-ink">seerr helm chart</h2>
               <div class="flex flex-wrap gap-1.5 text-xs">
-                <span class="text-cyan">[terraform]</span>
-                <span class="text-lavender">[aws]</span>
-                <span class="text-cyan">[ansible]</span>
+                <span class="text-cyan">[helm]</span>
+                <span class="text-lavender">[kubernetes]</span>
+                <span class="text-cyan">[open-source]</span>
               </div>
             </div>
-            <span class="text-[11px] text-subtle">[placeholder]</span>
+            <span class="text-xs text-subtle">2026</span>
           </div>
 
           <p class="text-sm leading-relaxed text-muted">
-            Reusable Terraform modules and Ansible roles for provisioning hardened AWS VPCs,
-            ECS Fargate services, and automated CI/CD runners.
+            Contributed configurable Service annotations to the official Seerr Helm chart,
+            enabling exposure through integrations like the Tailscale Kubernetes operator.
           </p>
+
+          <div class="flex flex-wrap items-center gap-4 pt-1 text-xs">
+            <a
+              href="https://github.com/seerr-team/seerr/pull/2979"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="text-ink hover:text-cyan transition-colors"
+            >
+              [pr #2979 ↗]
+            </a>
+          </div>
+        </article>
+
+        <hr class="my-6 border-t border-hairline" />
+
+        <!-- Project 3: Ansible Dotfiles & Workstation IaC -->
+        <article class="space-y-2.5">
+          <div class="flex flex-wrap items-baseline justify-between gap-2">
+            <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <h2 class="text-base font-semibold text-ink">workstation-iac</h2>
+              <div class="flex flex-wrap gap-1.5 text-xs">
+                <span class="text-cyan">[ansible]</span>
+                <span class="text-lavender">[linux]</span>
+                <span class="text-cyan">[git]</span>
+              </div>
+            </div>
+            <span class="text-xs text-subtle">2021 – Present</span>
+          </div>
+
+          <p class="text-sm leading-relaxed text-muted">
+            Modular, idempotent Ansible roles and Git-managed configuration for deploying dotfiles
+            and repeatably re-provisioning Linux workstation environments.
+          </p>
+        </article>
+
+        <hr class="my-6 border-t border-hairline" />
+
+        <!-- Project 4: Typst Markdown CV -->
+        <article class="space-y-2.5">
+          <div class="flex flex-wrap items-baseline justify-between gap-2">
+            <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <h2 class="text-base font-semibold text-ink">cv</h2>
+              <div class="flex flex-wrap gap-1.5 text-xs">
+                <span class="text-cyan">[typst]</span>
+                <span class="text-lavender">[markdown]</span>
+                <span class="text-cyan">[github-actions]</span>
+              </div>
+            </div>
+          </div>
+
+          <p class="text-sm leading-relaxed text-muted">
+            Pure Markdown CV compiled directly to A4 PDF with Typst and published automatically
+            via GitHub Actions to GitHub Pages.
+          </p>
+
+          <div class="flex flex-wrap items-center gap-4 pt-1 text-xs">
+            <a
+              href="https://marcinjurczak.github.io/cv/"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="text-ink hover:text-cyan transition-colors"
+            >
+              [pdf ↗]
+            </a>
+            <a
+              href="https://github.com/marcinjurczak/cv"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="text-muted hover:text-cyan transition-colors"
+            >
+              [github ↗]
+            </a>
+          </div>
         </article>
       </section>
 
-      <!-- 03: STACK -->
+      <!-- 04: STACK -->
       <section
         id="stack"
-        data-section-index="2"
+        data-section-index="3"
         class="tui-box relative border border-hairline rounded-[2px] px-6 py-7 md:px-8 md:py-8 scroll-mt-24"
       >
         <span class="tui-legend absolute -top-2.5 left-4 bg-bg px-2 text-xs text-muted tracking-wide transition-colors">
@@ -341,11 +535,27 @@
             hx-swap="innerHTML"
             class="stack-filter text-muted hover:text-ink cursor-pointer transition-colors"
           >[networking]</button>
+          <button
+            type="button"
+            data-cat="programming"
+            hx-get="/partials/stack?cat=programming"
+            hx-target="#stack-content"
+            hx-swap="innerHTML"
+            class="stack-filter text-muted hover:text-ink cursor-pointer transition-colors"
+          >[programming]</button>
+          <button
+            type="button"
+            data-cat="linux"
+            hx-get="/partials/stack?cat=linux"
+            hx-target="#stack-content"
+            hx-swap="innerHTML"
+            class="stack-filter text-muted hover:text-ink cursor-pointer transition-colors"
+          >[linux]</button>
         </div>
 
         <!-- HTMX Target: Structured Skill Categories -->
         <div id="stack-content" class="space-y-4 text-sm">
-          <!-- Initial server-rendered state (all categories) -->
+          <!-- Initial rendered state (all categories) -->
           <div class="grid grid-cols-1 sm:grid-cols-[190px_1fr] gap-1 sm:gap-4 items-baseline">
             <span class="text-xs text-cyan/90">Cloud &amp; IaC</span>
             <span class="text-ink/90 leading-relaxed">AWS (VPC, IAM, S3, EC2, ECS Fargate, Auto Scaling), Terraform, Ansible</span>
@@ -368,15 +578,23 @@
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-[190px_1fr] gap-1 sm:gap-4 items-baseline">
             <span class="text-xs text-cyan/90">Networking</span>
-            <span class="text-ink/90 leading-relaxed">Traefik</span>
+            <span class="text-ink/90 leading-relaxed">Traefik, MetalLB, Tailscale, DNS, HTTPS/TLS, Reverse Proxies, Load Balancing</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-[190px_1fr] gap-1 sm:gap-4 items-baseline">
+            <span class="text-xs text-cyan/90">Programming</span>
+            <span class="text-ink/90 leading-relaxed">Python, Bash, C, C++, Make</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-[190px_1fr] gap-1 sm:gap-4 items-baseline">
+            <span class="text-xs text-cyan/90">Linux &amp; Systems</span>
+            <span class="text-ink/90 leading-relaxed">Linux (Debian, Ubuntu, RHEL, Arch), Troubleshooting, Performance Tuning, Cross-compilation</span>
           </div>
         </div>
       </section>
 
-      <!-- 04: LINKS / CONTACT -->
+      <!-- 05: LINKS / CONTACT -->
       <section
         id="contact"
-        data-section-index="3"
+        data-section-index="4"
         class="tui-box relative border border-hairline rounded-[2px] px-6 py-6 md:px-8 md:py-7 scroll-mt-24"
       >
         <span class="tui-legend absolute -top-2.5 left-4 bg-bg px-2 text-xs text-muted tracking-wide transition-colors">
@@ -391,7 +609,23 @@
               rel="noopener noreferrer"
               class="text-ink hover:text-cyan transition-colors"
             >
-              [github]
+              [github ↗]
+            </a>
+            <a
+              href="https://linkedin.com/in/marcin-jurczak"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="text-ink hover:text-cyan transition-colors"
+            >
+              [linkedin ↗]
+            </a>
+            <a
+              href="https://marcinjurczak.github.io/cv/"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="text-ink hover:text-lavender transition-colors"
+            >
+              [cv pdf ↗]
             </a>
             <a
               href="https://github.com/marcinjurczak/homelab"
@@ -399,17 +633,8 @@
               rel="noopener noreferrer"
               class="text-ink hover:text-cyan transition-colors"
             >
-              [homelab]
+              [homelab ↗]
             </a>
-            <button
-              type="button"
-              id="copy-email-btn"
-              onclick="copyEmail()"
-              class="text-ink hover:text-lavender transition-colors cursor-pointer"
-              title="Click to copy marcin@example.com"
-            >
-              [email]
-            </button>
           </div>
 
           <button
@@ -507,7 +732,17 @@
         {
           key: 'networking',
           label: 'Networking',
-          items: 'Traefik',
+          items: 'Traefik, MetalLB, Tailscale, DNS, HTTPS/TLS, Reverse Proxies, Load Balancing',
+        },
+        {
+          key: 'programming',
+          label: 'Programming',
+          items: 'Python, Bash, C, C++, Make',
+        },
+        {
+          key: 'linux',
+          label: 'Linux & Systems',
+          items: 'Linux (Debian, Ubuntu, RHEL, Arch), Troubleshooting, Performance Tuning, Cross-compilation',
         },
       ];
 
@@ -540,16 +775,19 @@
           return '';
         }
         return `
-          <div class="htmx-fade mt-4 p-4 bg-surface/70 border border-hairline rounded-[2px] text-xs space-y-2 text-muted">
-            <div class="flex flex-wrap gap-x-6 gap-y-1 text-ink/90">
-              <span><span class="text-cyan">gitops:</span> FluxCD reconciliation loop</span>
-              <span><span class="text-lavender">secrets:</span> SOPS + age encryption</span>
-              <span><span class="text-cyan">ingress:</span> Traefik reverse proxy</span>
+          <div class="htmx-fade mt-4 p-4 bg-surface/70 border border-hairline rounded-[2px] text-xs space-y-2.5 text-muted">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1.5 text-ink/90">
+              <span><span class="text-cyan">cluster:</span> 7-node multi-arch bare-metal k3s (180+ pods)</span>
+              <span><span class="text-lavender">storage:</span> 8× CloudNativePG on Longhorn NVMe</span>
+              <span><span class="text-cyan">ci/cd:</span> GitHub Actions + ARC runners, kind Flux tests</span>
+              <span><span class="text-lavender">security:</span> SOPS+Age, PSA restricted, Authentik SSO</span>
+              <span><span class="text-cyan">observability:</span> Prometheus, Grafana, Loki, Alloy, Gatus</span>
+              <span><span class="text-lavender">network/os:</span> Traefik, MetalLB, Tailscale, Ansible sysctl</span>
             </div>
-            <p class="leading-relaxed">
-              Structured for zero-click cluster recovery: infrastructure manifests, Helm releases,
-              and Prometheus/Grafana/Loki observability stacks are versioned in Git and reconciled
-              automatically on push.
+            <p class="leading-relaxed pt-1 border-t border-hairline/70">
+              GitOps-driven bare-metal infrastructure validated on every PR with Trivy, gitleaks,
+              kube-linter, Renovate, and ephemeral kind reconciliation smoke tests, plus automated
+              k6 load testing via k6-operator.
             </p>
           </div>`;
       }
@@ -620,7 +858,7 @@
       }
 
       /* =========================================================================
-       * 2. SECTION FOCUS, SCROLL SYNC & KEYBOARD NAVIGATION (j/k, 1-4)
+       * 2. SECTION FOCUS, SCROLL SYNC & KEYBOARD NAVIGATION (j/k, 1-5)
        * ========================================================================= */
       const sections = Array.from(document.querySelectorAll('main > section[id]'));
       const navItems = Array.from(document.querySelectorAll('.nav-item'));
@@ -678,38 +916,7 @@
       });
 
       /* =========================================================================
-       * 3. COPY EMAIL FEEDBACK
-       * ========================================================================= */
-      window.copyEmail = function () {
-        const email = 'marcin@example.com';
-        const btn = document.getElementById('copy-email-btn');
-
-        // Use execCommand fallback for reliable clipboard copy inside iframes
-        const tempInput = document.createElement('input');
-        tempInput.value = email;
-        document.body.appendChild(tempInput);
-        tempInput.select();
-        try {
-          document.execCommand('copy');
-        } catch (_) {
-          // Ignore if blocked
-        }
-        document.body.removeChild(tempInput);
-
-        if (btn) {
-          const original = '[email]';
-          btn.textContent = '[copied: marcin@example.com]';
-          btn.classList.add('text-cyan');
-          clearTimeout(btn._copyTimer);
-          btn._copyTimer = setTimeout(() => {
-            btn.textContent = original;
-            btn.classList.remove('text-cyan');
-          }, 2000);
-        }
-      };
-
-      /* =========================================================================
-       * 4. QUICK JUMP MODAL (`/`)
+       * 3. QUICK JUMP MODAL (`/`)
        * ========================================================================= */
       const modal = document.getElementById('quick-jump-modal');
       const modalInput = document.getElementById('quick-jump-input');
@@ -717,13 +924,39 @@
 
       const COMMANDS = [
         { label: 'Jump to Overview', hint: '01', action: () => setActiveSection(0, true) },
-        { label: 'Jump to Projects', hint: '02', action: () => setActiveSection(1, true) },
-        { label: 'Jump to Stack', hint: '03', action: () => setActiveSection(2, true) },
-        { label: 'Jump to Contact / Links', hint: '04', action: () => setActiveSection(3, true) },
+        { label: 'Jump to Experience', hint: '02', action: () => setActiveSection(1, true) },
+        { label: 'Jump to Projects', hint: '03', action: () => setActiveSection(2, true) },
+        { label: 'Jump to Stack', hint: '04', action: () => setActiveSection(3, true) },
+        { label: 'Jump to Contact / Links', hint: '05', action: () => setActiveSection(4, true) },
+        {
+          label: 'Open CV (PDF)',
+          hint: '↗',
+          action: () => window.open('https://marcinjurczak.github.io/cv/', '_blank', 'noopener'),
+        },
+        {
+          label: 'Open GitHub Profile',
+          hint: '↗',
+          action: () => window.open('https://github.com/marcinjurczak', '_blank', 'noopener'),
+        },
+        {
+          label: 'Open LinkedIn Profile',
+          hint: '↗',
+          action: () => window.open('https://linkedin.com/in/marcin-jurczak', '_blank', 'noopener'),
+        },
         {
           label: 'Open homelab on GitHub',
           hint: '↗',
           action: () => window.open('https://github.com/marcinjurczak/homelab', '_blank', 'noopener'),
+        },
+        {
+          label: 'Open AWS SAA-C03 Credly Badge',
+          hint: '↗',
+          action: () =>
+            window.open(
+              'https://www.credly.com/badges/2c85200c-bd9f-405f-98a4-2fa6fd13abca/public_url',
+              '_blank',
+              'noopener'
+            ),
         },
         {
           label: 'Filter Stack: All',
@@ -761,14 +994,19 @@
           action: () => triggerStackFilter('networking'),
         },
         {
-          label: 'Copy Email (marcin@example.com)',
-          hint: 'copy',
-          action: () => window.copyEmail(),
+          label: 'Filter Stack: Programming',
+          hint: 'stack',
+          action: () => triggerStackFilter('programming'),
+        },
+        {
+          label: 'Filter Stack: Linux & Systems',
+          hint: 'stack',
+          action: () => triggerStackFilter('linux'),
         },
       ];
 
       function triggerStackFilter(cat) {
-        setActiveSection(2, true);
+        setActiveSection(3, true);
         const btn = document.querySelector(`.stack-filter[data-cat="${cat}"]`);
         if (btn) btn.click();
       }
@@ -854,7 +1092,7 @@
       });
 
       /* =========================================================================
-       * 5. GLOBAL KEYBOARD SHORTCUT HANDLER
+       * 4. GLOBAL KEYBOARD SHORTCUT HANDLER
        * ========================================================================= */
       document.addEventListener('keydown', (e) => {
         const isModalOpen = !modal.classList.contains('hidden');
@@ -901,7 +1139,7 @@
         } else if (e.key === 'k') {
           e.preventDefault();
           setActiveSection(Math.max(activeIndex - 1, 0), true);
-        } else if (e.key >= '1' && e.key <= '4') {
+        } else if (e.key >= '1' && e.key <= '5') {
           e.preventDefault();
           setActiveSection(Number(e.key) - 1, true);
         }

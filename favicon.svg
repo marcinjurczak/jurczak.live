@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Terminal window frame matching portfolio palette -->
+  <rect x="1.5" y="1.5" width="29" height="29" rx="6" fill="#121316" stroke="#4b5263" stroke-width="1.5" />
+  <!-- Top bar -->
+  <path d="M2.25 9.5 H29.75" stroke="#262932" stroke-width="1.2" />
+  <circle cx="6.5" cy="5.75" r="1.15" fill="#7dcfff" opacity="0.85" />
+  <circle cx="10.25" cy="5.75" r="1.15" fill="#b4a7f5" opacity="0.7" />
+  <circle cx="14" cy="5.75" r="1.15" fill="#555b66" />
+  <!-- Prompt chevron '>' -->
+  <path d="M8.5 14.25 L14.75 19 L8.5 23.75" fill="none" stroke="#7dcfff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+  <!-- Cursor underscore '_' -->
+  <rect x="17" y="21.5" width="6.75" height="2.6" rx="1" fill="#b4a7f5" />
+</svg>
