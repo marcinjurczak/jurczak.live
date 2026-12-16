@@ -1,4 +1,4 @@
-# Portfolio — Marcin Jurczak
+# Portfolio - Marcin Jurczak
 
 Personal portfolio website for **Marcin Jurczak** (Site Reliability & DevOps Engineer), published on GitHub Pages at **[marcinjurczak.github.io](https://marcinjurczak.github.io/)**.
 
@@ -21,19 +21,19 @@ The site consists of [`index.html`](./index.html) and a custom terminal SVG favi
 ## Features & Keyboard Shortcuts
 
 - **Vim-style & numeric navigation**:
-  - `j` / `k` — move to the next / previous section
-  - `1`–`5` — jump directly to a section
-  - `/` — open the **Quick Jump** command palette (`↑`/`↓` or `Ctrl+j`/`Ctrl+k` to navigate, `Enter` to execute, `Esc` to close)
+  - `j` / `k` - move to the next / previous section
+  - `1`–`5` - jump directly to a section
+  - `/` - open the **Quick Jump** command palette (`↑`/`↓` or `Ctrl+j`/`Ctrl+k` to navigate, `Enter` to execute, `Esc` to close)
 - **Scroll-synced focus**: Tracks scroll position smoothly across the full page height to highlight the active section border and corresponding sidebar item as you scroll.
 - **HTMX partial swaps**: Stack category filters (`/partials/stack?cat=...`) and the homelab `[inspect]` toggle (`/partials/project/homelab`) use genuine HTMX attributes (`hx-get`, `hx-target`, `hx-swap`).
 - **Standalone client-side XHR shim**: An inline `XMLHttpRequest` interceptor serves `/partials/*` routes locally so the page works as a pure static file without a backend.
 
 ## Tech Stack
 
-- **HTML5, SVG & Vanilla JavaScript** — static `index.html` + terminal `favicon.svg`
-- **Tailwind CSS** (CDN) — dark theme palette (`#121316` background, `#181a1f` surface, `#7dcfff` cyan and `#b4a7f5` lavender accents)
-- **HTMX 2.0.4** (CDN) — partial HTML swaps for project inspection and stack filtering
-- **JetBrains Mono** (Google Fonts) — monospace typography
+- **HTML5, SVG & Vanilla JavaScript** - static `index.html` + terminal `favicon.svg`
+- **Tailwind CSS** (CDN) - dark theme palette (`#121316` background, `#181a1f` surface, `#7dcfff` cyan and `#b4a7f5` lavender accents)
+- **HTMX 2.0.4** (CDN) - partial HTML swaps for project inspection and stack filtering
+- **JetBrains Mono** (Google Fonts) - monospace typography
 
 ## Running Locally
 
