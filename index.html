@@ -553,41 +553,92 @@
           >[linux]</button>
         </div>
 
-        <!-- HTMX Target: Structured Skill Categories -->
-        <div id="stack-content" class="space-y-4 text-sm">
-          <!-- Initial rendered state (all categories) -->
+        <!-- HTMX Target: High-level Overview (`[all]`) or Granular Category Breakdown -->
+        <div id="stack-content" class="space-y-3.5 text-sm">
+          <!-- Initial rendered state (`[all]`: high-level keywords) -->
           <div class="grid grid-cols-1 sm:grid-cols-[190px_1fr] gap-1 sm:gap-4 items-baseline">
-            <span class="text-xs text-cyan/90">Cloud &amp; IaC</span>
-            <span class="text-ink/90 leading-relaxed">AWS (VPC, IAM, S3, EC2, ECS Fargate, Auto Scaling), Terraform, Ansible</span>
+            <button
+              type="button"
+              hx-get="/partials/stack?cat=cloud"
+              hx-target="#stack-content"
+              hx-swap="innerHTML"
+              class="text-left text-xs text-cyan/90 hover:text-cyan transition-colors cursor-pointer"
+            >Cloud &amp; IaC</button>
+            <span class="text-ink/90 leading-relaxed">AWS, Terraform, Ansible</span>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-[190px_1fr] gap-1 sm:gap-4 items-baseline">
-            <span class="text-xs text-cyan/90">Containers &amp; Orch.</span>
+            <button
+              type="button"
+              hx-get="/partials/stack?cat=containers"
+              hx-target="#stack-content"
+              hx-swap="innerHTML"
+              class="text-left text-xs text-cyan/90 hover:text-cyan transition-colors cursor-pointer"
+            >Containers &amp; Orch.</button>
             <span class="text-ink/90 leading-relaxed">Kubernetes, Helm, Docker</span>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-[190px_1fr] gap-1 sm:gap-4 items-baseline">
-            <span class="text-xs text-cyan/90">CI/CD</span>
-            <span class="text-ink/90 leading-relaxed">Git, GitHub Actions, GitLab CI/CD, GitLab Runner, Jenkins, GitOps (FluxCD)</span>
+            <button
+              type="button"
+              hx-get="/partials/stack?cat=cicd"
+              hx-target="#stack-content"
+              hx-swap="innerHTML"
+              class="text-left text-xs text-cyan/90 hover:text-cyan transition-colors cursor-pointer"
+            >CI/CD</button>
+            <span class="text-ink/90 leading-relaxed">GitHub Actions, GitLab CI/CD, FluxCD, Jenkins</span>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-[190px_1fr] gap-1 sm:gap-4 items-baseline">
-            <span class="text-xs text-cyan/90">Observability</span>
-            <span class="text-ink/90 leading-relaxed">Datadog (APM), Prometheus, Grafana, Loki, Alloy, Alertmanager</span>
+            <button
+              type="button"
+              hx-get="/partials/stack?cat=observability"
+              hx-target="#stack-content"
+              hx-swap="innerHTML"
+              class="text-left text-xs text-cyan/90 hover:text-cyan transition-colors cursor-pointer"
+            >Observability</button>
+            <span class="text-ink/90 leading-relaxed">Datadog, Prometheus, Grafana, Loki, Alertmanager</span>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-[190px_1fr] gap-1 sm:gap-4 items-baseline">
-            <span class="text-xs text-cyan/90">Security &amp; Testing</span>
-            <span class="text-ink/90 leading-relaxed">Trivy, Coverity, SOPS (Secrets Management), Load Testing (k6)</span>
+            <button
+              type="button"
+              hx-get="/partials/stack?cat=security"
+              hx-target="#stack-content"
+              hx-swap="innerHTML"
+              class="text-left text-xs text-cyan/90 hover:text-cyan transition-colors cursor-pointer"
+            >Security &amp; Testing</button>
+            <span class="text-ink/90 leading-relaxed">Trivy, Coverity, SOPS, k6</span>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-[190px_1fr] gap-1 sm:gap-4 items-baseline">
-            <span class="text-xs text-cyan/90">Networking</span>
-            <span class="text-ink/90 leading-relaxed">Traefik, MetalLB, Tailscale, DNS, HTTPS/TLS, Reverse Proxies, Load Balancing</span>
+            <button
+              type="button"
+              hx-get="/partials/stack?cat=networking"
+              hx-target="#stack-content"
+              hx-swap="innerHTML"
+              class="text-left text-xs text-cyan/90 hover:text-cyan transition-colors cursor-pointer"
+            >Networking</button>
+            <span class="text-ink/90 leading-relaxed">Traefik, MetalLB, Tailscale, DNS, HTTPS/TLS</span>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-[190px_1fr] gap-1 sm:gap-4 items-baseline">
-            <span class="text-xs text-cyan/90">Programming</span>
+            <button
+              type="button"
+              hx-get="/partials/stack?cat=programming"
+              hx-target="#stack-content"
+              hx-swap="innerHTML"
+              class="text-left text-xs text-cyan/90 hover:text-cyan transition-colors cursor-pointer"
+            >Programming</button>
             <span class="text-ink/90 leading-relaxed">Python, Bash, C, C++, Make</span>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-[190px_1fr] gap-1 sm:gap-4 items-baseline">
-            <span class="text-xs text-cyan/90">Linux &amp; Systems</span>
-            <span class="text-ink/90 leading-relaxed">Linux (Debian, Ubuntu, RHEL, Arch), Troubleshooting, Performance Tuning, Cross-compilation</span>
+            <button
+              type="button"
+              hx-get="/partials/stack?cat=linux"
+              hx-target="#stack-content"
+              hx-swap="innerHTML"
+              class="text-left text-xs text-cyan/90 hover:text-cyan transition-colors cursor-pointer"
+            >Linux &amp; Systems</button>
+            <span class="text-ink/90 leading-relaxed">Linux, Performance Tuning, Cross-compilation</span>
           </div>
+          <p class="pt-3 text-xs text-subtle">
+            select a category to inspect granular details
+          </p>
         </div>
       </section>
 
@@ -707,62 +758,144 @@
         {
           key: 'cloud',
           label: 'Cloud & IaC',
-          items: 'AWS (VPC, IAM, S3, EC2, ECS Fargate, Auto Scaling), Terraform, Ansible',
+          summary: 'AWS, Terraform, Ansible',
+          details: [
+            { area: 'AWS Compute & Scale', items: 'EC2, Auto Scaling, ephemeral Spot Instances, ECS Fargate' },
+            { area: 'AWS Core', items: 'VPC, IAM, S3' },
+            { area: 'Provisioning', items: 'Terraform (autoscaling runner fleets, ECS Fargate pipelines, Trivy MR gates)' },
+            { area: 'Configuration Mgmt', items: 'Ansible (idempotent roles, sysctl tuning, repeatable workstation setups)' },
+            { area: 'Certification', items: 'AWS Certified Solutions Architect – Associate (SAA-C03)' },
+          ],
         },
         {
           key: 'containers',
           label: 'Containers & Orch.',
-          items: 'Kubernetes, Helm, Docker',
+          summary: 'Kubernetes, Helm, Docker',
+          details: [
+            { area: 'Orchestration', items: 'Kubernetes, bare-metal multi-arch k3s (7 nodes, 180+ pods), kind (CI smoke tests)' },
+            { area: 'Packaging & GitOps', items: 'Helm (chart authoring & OSS PRs), FluxCD reconciliation' },
+            { area: 'Stateful & Storage', items: 'CloudNativePG (PostgreSQL clusters), Longhorn (replicated NVMe storage)' },
+            { area: 'Container Runtime', items: 'Docker (cross-compilation toolchains, isolated CI executors)' },
+          ],
         },
         {
           key: 'cicd',
           label: 'CI/CD',
-          items: 'Git, GitHub Actions, GitLab CI/CD, GitLab Runner, Jenkins, GitOps (FluxCD)',
+          summary: 'GitHub Actions, GitLab CI/CD, FluxCD, Jenkins',
+          details: [
+            { area: 'Platforms', items: 'Git, GitHub Actions, GitLab CI/CD, GitLab Runner, Jenkins' },
+            { area: 'Runner Fleets', items: 'Self-hosted GitHub Actions (~64 Linux/Windows executors), Kubernetes ARC, EC2 Auto Scaling GitLab Runners' },
+            { area: 'GitOps & Automation', items: 'FluxCD, Renovate, ephemeral kind reconciliation smoke tests' },
+            { area: 'Release Pipelines', items: 'In-place WAR deployments, LLM-assisted MR risk analysis, job timeouts & health checks' },
+          ],
         },
         {
           key: 'observability',
           label: 'Observability',
-          items: 'Datadog (APM), Prometheus, Grafana, Loki, Alloy, Alertmanager',
+          summary: 'Datadog, Prometheus, Grafana, Loki, Alertmanager',
+          details: [
+            { area: 'Enterprise APM', items: 'Datadog APM, version-controlled JSON dashboards & monitors (72 WebSphere servers, ~50k queries/s DB2)' },
+            { area: 'Metrics & Alerting', items: 'Prometheus, Alertmanager, Grafana' },
+            { area: 'Logging & Collection', items: 'Loki, Grafana Alloy' },
+            { area: 'Synthetic & RCA', items: 'Gatus endpoint monitoring, cross-repo incident correlation & postmortems' },
+          ],
         },
         {
           key: 'security',
           label: 'Security & Testing',
-          items: 'Trivy, Coverity, SOPS (Secrets Management), Load Testing (k6)',
+          summary: 'Trivy, Coverity, SOPS, k6',
+          details: [
+            { area: 'Static & IaC Scanning', items: 'Trivy (Terraform security gates), Coverity (C/C++ SAST & PR triage), gitleaks, kube-linter' },
+            { area: 'Secrets & Identity', items: 'SOPS + Age encryption, Authentik SSO' },
+            { area: 'Cluster Hardening', items: 'Pod Security Admission (restricted), NetworkPolicy isolation' },
+            { area: 'Load & Stress Testing', items: 'k6, k6-operator' },
+          ],
         },
         {
           key: 'networking',
           label: 'Networking',
-          items: 'Traefik, MetalLB, Tailscale, DNS, HTTPS/TLS, Reverse Proxies, Load Balancing',
+          summary: 'Traefik, MetalLB, Tailscale, DNS, HTTPS/TLS',
+          details: [
+            { area: 'Ingress & Load Balancing', items: 'Traefik reverse proxy, MetalLB bare-metal LoadBalancer' },
+            { area: 'Mesh & Private Access', items: 'Tailscale Split DNS, Tailscale Kubernetes operator' },
+            { area: 'Core Protocols', items: 'DNS, HTTPS/TLS, reverse proxies, load balancing' },
+          ],
         },
         {
           key: 'programming',
           label: 'Programming',
-          items: 'Python, Bash, C, C++, Make',
+          summary: 'Python, Bash, C, C++, Make',
+          details: [
+            { area: 'Automation & Tooling', items: 'Python (MR parsing & LLM release workflows), Bash (deploy & repo migration toolkits)' },
+            { area: 'Systems & Build', items: 'C, C++, Make (multi-platform SDK & toolchain builds)' },
+            { area: 'Templates & IaC', items: 'Terraform HCL, Helm Go templates, YAML, Markdown, Typst' },
+          ],
         },
         {
           key: 'linux',
           label: 'Linux & Systems',
-          items: 'Linux (Debian, Ubuntu, RHEL, Arch), Troubleshooting, Performance Tuning, Cross-compilation',
+          summary: 'Linux, Performance Tuning, Cross-compilation',
+          details: [
+            { area: 'Distributions', items: 'Debian, Ubuntu, RHEL, Arch Linux' },
+            { area: 'Tuning & Operations', items: 'sysctl kernel/network tuning via Ansible, performance tuning, production troubleshooting' },
+            { area: 'Cross-compilation', items: 'Multi-target builds for Linux, Windows, ESXi (6.3 → 9.0), EFI (UDK2010 → EDK2), FreeBSD, Solaris' },
+          ],
         },
       ];
 
       let homelabExpanded = false;
 
       function renderStackPartial(category) {
-        const filtered =
-          !category || category === 'all'
-            ? STACK_DATA
-            : STACK_DATA.filter((row) => row.key === category);
-
-        return filtered
-          .map(
+        if (!category || category === 'all') {
+          const rows = STACK_DATA.map(
             (row) => `
           <div class="htmx-fade grid grid-cols-1 sm:grid-cols-[190px_1fr] gap-1 sm:gap-4 items-baseline">
-            <span class="text-xs text-cyan/90">${row.label}</span>
-            <span class="text-ink/90 leading-relaxed">${row.items}</span>
+            <button
+              type="button"
+              hx-get="/partials/stack?cat=${row.key}"
+              hx-target="#stack-content"
+              hx-swap="innerHTML"
+              class="text-left text-xs text-cyan/90 hover:text-cyan transition-colors cursor-pointer"
+            >${row.label}</button>
+            <span class="text-ink/90 leading-relaxed">${row.summary}</span>
+          </div>`
+          ).join('');
+
+          return `${rows}
+          <p class="htmx-fade pt-3 text-xs text-subtle">
+            select a category to inspect granular details
+          </p>`;
+        }
+
+        const cat = STACK_DATA.find((row) => row.key === category);
+        if (!cat) {
+          return '<p class="text-xs text-muted">Category not found.</p>';
+        }
+
+        const detailRows = cat.details
+          .map(
+            (detail) => `
+          <div class="grid grid-cols-1 sm:grid-cols-[190px_1fr] gap-1 sm:gap-4 items-baseline">
+            <span class="text-xs text-lavender/90">${detail.area}</span>
+            <span class="text-ink/90 leading-relaxed">${detail.items}</span>
           </div>`
           )
           .join('');
+
+        return `
+          <div class="htmx-fade space-y-3.5">
+            <div class="flex items-baseline justify-between gap-4 pb-3 border-b border-hairline/70">
+              <span class="text-xs text-cyan font-medium">${cat.label}</span>
+              <button
+                type="button"
+                hx-get="/partials/stack?cat=all"
+                hx-target="#stack-content"
+                hx-swap="innerHTML"
+                class="text-xs text-subtle hover:text-ink transition-colors cursor-pointer"
+              >[← all]</button>
+            </div>
+            ${detailRows}
+          </div>`;
       }
 
       function renderHomelabInspectPartial() {
