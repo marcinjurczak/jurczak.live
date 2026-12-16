@@ -1,0 +1,34 @@
+# Copy to `infra/terraform.tfvars` and customize before running `terraform apply`.
+
+project_name = "portfolio"
+aws_region   = "eu-north-1"
+
+# --- Option A: Zero-cost default (*.cloudfront.net, no domain needed) ---
+domain_name  = ""
+dns_provider = "none"
+include_www  = false
+
+# --- Option B: Custom domain with Route 53 (bundled at $0/mo under CloudFront Free Plan) ---
+# domain_name              = "example.com"
+# dns_provider             = "route53"
+# existing_route53_zone_id = "" # Optional: set to an existing Route 53 zone ID in this account
+# include_www              = true
+
+# --- Option C: Custom domain with external DNS (e.g., Cloudflare Free DNS, DNS-only / gray cloud) ---
+# domain_name  = "example.com"
+# dns_provider = "external"
+# include_www  = false
+
+# CloudFront Flat-Rate FREE plan ($0/mo, no overage fees, includes WAF + 5 GB S3 credit + Route 53 zone).
+# Note: Requires a standard paid-plan AWS account (not the 6-month Free Account Plan).
+# Set to false to fall back to Pay-As-You-Go Always Free (1 TB transfer + 10M reqs/mo).
+enable_cloudfront_free_plan = true
+
+# GitHub Actions OIDC deploy permissions
+github_repository           = "marcinjurczak/marcinjurczak.github.io"
+github_branch               = "main"
+create_github_oidc_provider = true # Set to false if token.actions.githubusercontent.com already exists in IAM
+
+# Free AWS Budgets $1.00 cost guardrail (leave empty to skip)
+budget_alert_email = "you@example.com"
+budget_limit_usd   = "1"

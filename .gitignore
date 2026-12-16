@@ -1,0 +1,28 @@
+.agents/
+# Terraform
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars
+!*.tfvars.example
+backend.hcl
+!backend.hcl.example
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+.terraformrc
+terraform.rc
+
+# Local agent skills & review plans
+.agents/
+skills-lock.json
+plans/
+
+# OS & Editor
+.DS_Store
+Thumbs.db
+
