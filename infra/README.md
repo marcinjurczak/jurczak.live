@@ -111,14 +111,21 @@ aws cloudfront create-invalidation --distribution-id "${DIST_ID}" --paths "/*"
 
 ## Step 4: Configure GitHub Actions OIDC Auto-Deploy
 
-In your GitHub repository go to **Settings -> Secrets and variables -> Actions -> Variables** and add:
+In your GitHub repository go to **Settings -> Secrets and variables -> Actions**:
 
-| Variable | Value from `terraform output` |
+- Under **Secrets** (masked in public Actions logs):
+
+| Secret | Value from `terraform output` |
 | --- | --- |
 | `AWS_DEPLOY_ROLE_ARN` | `terraform output -raw github_deploy_role_arn` |
-| `AWS_REGION` | `eu-central-1` (or your `var.aws_region`) |
 | `S3_BUCKET_NAME` | `terraform output -raw s3_bucket_name` |
 | `CLOUDFRONT_DISTRIBUTION_ID` | `terraform output -raw cloudfront_distribution_id` |
+
+- Under **Variables**:
+
+| Variable | Value |
+| --- | --- |
+| `AWS_REGION` | `eu-north-1` (or your `var.aws_region`) |
 
 Every push to `main` touching `index.html` or `favicon.svg` will automatically sync the site to S3 and invalidate CloudFront without storing any static AWS keys in GitHub.
 

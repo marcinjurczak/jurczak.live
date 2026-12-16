@@ -18,6 +18,12 @@ locals {
     ? aws_iam_openid_connect_provider.github[0].arn
     : data.aws_iam_openid_connect_provider.github[0].arn
   )
+  github_repo_parts = split("/", var.github_repository)
+  github_oidc_sub = (
+    var.github_repository_owner_id != "" && var.github_repository_id != ""
+    ? "repo:${local.github_repo_parts[0]}@${var.github_repository_owner_id}/${local.github_repo_parts[1]}@${var.github_repository_id}:ref:refs/heads/${var.github_branch}"
+    : "repo:${var.github_repository}:ref:refs/heads/${var.github_branch}"
+  )
 }
 
 data "aws_iam_policy_document" "github_deploy_assume_role" {
@@ -40,7 +46,7 @@ data "aws_iam_policy_document" "github_deploy_assume_role" {
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${var.github_repository}:ref:refs/heads/${var.github_branch}"]
+      values   = [local.github_oidc_sub]
     }
   }
 }

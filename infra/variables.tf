@@ -82,6 +82,28 @@ variable "github_branch" {
   }
 }
 
+variable "github_repository_owner_id" {
+  description = "Optional immutable numeric GitHub owner ID when GitHub OIDC embeds @<owner_id> in the sub claim."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = var.github_repository_owner_id == "" || can(regex("^[0-9]+$", var.github_repository_owner_id))
+    error_message = "github_repository_owner_id must be empty or a numeric GitHub owner ID."
+  }
+}
+
+variable "github_repository_id" {
+  description = "Optional immutable numeric GitHub repository ID when GitHub OIDC embeds @<repo_id> in the sub claim."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = var.github_repository_id == "" || can(regex("^[0-9]+$", var.github_repository_id))
+    error_message = "github_repository_id must be empty or a numeric GitHub repository ID."
+  }
+}
+
 variable "create_github_oidc_provider" {
   description = "Create the GitHub Actions IAM OIDC provider. Set to false if token.actions.githubusercontent.com already exists in your AWS account."
   type        = bool

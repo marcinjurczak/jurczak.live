@@ -9,17 +9,17 @@ output "cloudfront_domain_name" {
 }
 
 output "cloudfront_distribution_id" {
-  description = "CloudFront distribution ID (set as GitHub Actions variable CLOUDFRONT_DISTRIBUTION_ID)."
+  description = "CloudFront distribution ID (set as GitHub Actions secret CLOUDFRONT_DISTRIBUTION_ID)."
   value       = aws_cloudfront_distribution.portfolio.id
 }
 
 output "s3_bucket_name" {
-  description = "Private S3 origin bucket name (set as GitHub Actions variable S3_BUCKET_NAME)."
+  description = "Private S3 origin bucket name (set as GitHub Actions secret S3_BUCKET_NAME)."
   value       = aws_s3_bucket.site.bucket
 }
 
 output "github_deploy_role_arn" {
-  description = "IAM role ARN assumed by GitHub Actions via OIDC (set as GitHub Actions variable AWS_DEPLOY_ROLE_ARN)."
+  description = "IAM role ARN assumed by GitHub Actions via OIDC (set as GitHub Actions secret AWS_DEPLOY_ROLE_ARN)."
   value       = aws_iam_role.github_deploy.arn
 }
 
