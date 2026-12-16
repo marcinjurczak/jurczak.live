@@ -996,6 +996,16 @@
       const sections = Array.from(document.querySelectorAll('main > section[id]'));
       const navItems = Array.from(document.querySelectorAll('.nav-item'));
       let activeIndex = 0;
+      let isProgrammaticScroll = false;
+      let programmaticScrollTimer = null;
+
+      function unlockProgrammaticScroll() {
+        isProgrammaticScroll = false;
+        if (programmaticScrollTimer) {
+          clearTimeout(programmaticScrollTimer);
+          programmaticScrollTimer = null;
+        }
+      }
 
       function setActiveSection(index, shouldScroll = false) {
         if (index < 0 || index >= sections.length) return;
@@ -1018,27 +1028,72 @@
         });
 
         if (shouldScroll) {
+          isProgrammaticScroll = true;
+          clearTimeout(programmaticScrollTimer);
+          programmaticScrollTimer = setTimeout(unlockProgrammaticScroll, 800);
           sections[index].scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
       }
 
-      // Sync active sidebar indicator on normal scroll
-      if ('IntersectionObserver' in window) {
-        const observer = new IntersectionObserver(
-          (entries) => {
-            entries.forEach((entry) => {
-              if (entry.isIntersecting) {
-                const idx = Number(entry.target.dataset.sectionIndex);
-                if (!Number.isNaN(idx)) {
-                  setActiveSection(idx, false);
-                }
-              }
-            });
-          },
-          { rootMargin: '-25% 0px -55% 0px', threshold: 0.05 }
-        );
-        sections.forEach((sec) => observer.observe(sec));
+      // Sync active section smoothly across the full page height, including tall
+      // sections and short bottom sections that cannot scroll to the top edge.
+      let scrollRafId = null;
+
+      function syncActiveSectionFromScroll() {
+        scrollRafId = null;
+        if (isProgrammaticScroll || sections.length === 0) return;
+
+        const scrollY = window.scrollY;
+        const viewportHeight = window.innerHeight;
+        const docHeight = document.documentElement.scrollHeight;
+        const maxScroll = docHeight - viewportHeight;
+        if (maxScroll <= 0) return;
+
+        const progress = Math.min(Math.max(scrollY / maxScroll, 0), 1);
+        const firstRect = sections[0].getBoundingClientRect();
+        const lastRect = sections[sections.length - 1].getBoundingClientRect();
+        const firstTop = firstRect.top + scrollY;
+        const firstMid = firstTop + firstRect.height / 2;
+        const lastMid = lastRect.top + scrollY + lastRect.height / 2;
+
+        // Keep reading anchor in the upper viewport for top/middle sections (clamped
+        // inside section 1 at scrollY=0), then glide smoothly to the final section
+        // midpoint as we reach the bottom.
+        const topAnchor = Math.max(firstTop + 1, Math.min(viewportHeight * 0.22, firstMid));
+        const bottomAnchor = Math.max(topAnchor, lastMid - maxScroll);
+        const viewportAnchor = topAnchor + Math.pow(progress, 1.5) * (bottomAnchor - topAnchor);
+        const docAnchor = scrollY + viewportAnchor;
+
+        let nextIndex = 0;
+        for (let i = 0; i < sections.length; i++) {
+          const secTop = sections[i].getBoundingClientRect().top + scrollY;
+          if (secTop <= docAnchor) {
+            nextIndex = i;
+          }
+        }
+
+        if (nextIndex !== activeIndex) {
+          setActiveSection(nextIndex, false);
+        }
       }
+
+      window.addEventListener(
+        'scroll',
+        () => {
+          if (scrollRafId === null) {
+            scrollRafId = window.requestAnimationFrame(syncActiveSectionFromScroll);
+          }
+        },
+        { passive: true }
+      );
+      window.addEventListener('scrollend', unlockProgrammaticScroll, { passive: true });
+      window.addEventListener('wheel', unlockProgrammaticScroll, { passive: true });
+      window.addEventListener('touchstart', unlockProgrammaticScroll, { passive: true });
+      window.addEventListener('resize', () => {
+        if (scrollRafId === null) {
+          scrollRafId = window.requestAnimationFrame(syncActiveSectionFromScroll);
+        }
+      }, { passive: true });
 
       // Sidebar click smooth sync
       navItems.forEach((link, idx) => {

@@ -24,7 +24,7 @@ The site consists of [`index.html`](./index.html) and a custom terminal SVG favi
   - `j` / `k` — move to the next / previous section
   - `1`–`5` — jump directly to a section
   - `/` — open the **Quick Jump** command palette (`↑`/`↓` or `Ctrl+j`/`Ctrl+k` to navigate, `Enter` to execute, `Esc` to close)
-- **Scroll-synced focus**: Uses `IntersectionObserver` to highlight the active section border and corresponding sidebar item as you scroll.
+- **Scroll-synced focus**: Tracks scroll position smoothly across the full page height to highlight the active section border and corresponding sidebar item as you scroll.
 - **HTMX partial swaps**: Stack category filters (`/partials/stack?cat=...`) and the homelab `[inspect]` toggle (`/partials/project/homelab`) use genuine HTMX attributes (`hx-get`, `hx-target`, `hx-swap`).
 - **Standalone client-side XHR shim**: An inline `XMLHttpRequest` interceptor serves `/partials/*` routes locally so the page works as a pure static file without a backend.
 
