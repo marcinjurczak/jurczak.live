@@ -21,7 +21,7 @@ flowchart LR
 - **Private S3 origin**: Block Public Access enabled, `BucketOwnerEnforced` (ACLs disabled), SSE-S3 (`AES256`) + Bucket Keys, versioning + lifecycle expiration, HTTPS-only bucket policy (`DenyInsecureTransport`).
 - **CloudFront OAC**: Modern Origin Access Control (`sigv4`, always sign) scoped with both `AWS:SourceArn` and `AWS:SourceAccount` in the S3 bucket policy.
 - **Edge protection**: AWS WAFv2 (`AWSManagedRulesCommonRuleSet`, `AWSManagedRulesAmazonIpReputationList`, and a 1,000 req/5-min IP rate limit) + strict browser security headers (HSTS, CSP, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`).
-- **Keyless CI/CD**: GitHub Actions authenticates to AWS via IAM OIDC (`sts:AssumeRoleWithWebIdentity`) restricted strictly to `repo:marcinjurczak@<owner_id>/jurczak.live@<repo_id>:ref:refs/heads/main` (or `repo:marcinjurczak/jurczak.live:ref:refs/heads/main`).
+- **Keyless CI/CD**: GitHub Actions authenticates to AWS via IAM OIDC (`sts:AssumeRoleWithWebIdentity`) restricted strictly to the `production` GitHub environment (`repo:marcinjurczak@<owner_id>/jurczak.live@<repo_id>:environment:production`, branch policy locked to `main`).
 - **Remote state with native S3 locking**: Uses Terraform 1.10+ `use_lockfile = true` on a dedicated encrypted/versioned S3 bucket (no DynamoDB table required).
 - **Cost guardrail**: Free AWS Budgets email alert at 50% actual ($0.50), 100% actual ($1.00), and 100% forecasted ($1.00).
 

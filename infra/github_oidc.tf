@@ -19,10 +19,15 @@ locals {
     : data.aws_iam_openid_connect_provider.github[0].arn
   )
   github_repo_parts = split("/", var.github_repository)
-  github_oidc_sub = (
+  github_repo_prefix = (
     var.github_repository_owner_id != "" && var.github_repository_id != ""
-    ? "repo:${local.github_repo_parts[0]}@${var.github_repository_owner_id}/${local.github_repo_parts[1]}@${var.github_repository_id}:ref:refs/heads/${var.github_branch}"
-    : "repo:${var.github_repository}:ref:refs/heads/${var.github_branch}"
+    ? "repo:${local.github_repo_parts[0]}@${var.github_repository_owner_id}/${local.github_repo_parts[1]}@${var.github_repository_id}"
+    : "repo:${var.github_repository}"
+  )
+  github_oidc_sub = (
+    var.github_environment != ""
+    ? "${local.github_repo_prefix}:environment:${var.github_environment}"
+    : "${local.github_repo_prefix}:ref:refs/heads/${var.github_branch}"
   )
 }
 

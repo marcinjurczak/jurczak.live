@@ -72,13 +72,24 @@ variable "github_repository" {
 }
 
 variable "github_branch" {
-  description = "Git branch allowed to trigger production deploys via GitHub Actions OIDC."
+  description = "Git branch allowed to trigger production deploys via GitHub Actions OIDC (used when github_environment is empty)."
   type        = string
   default     = "main"
 
   validation {
     condition     = can(regex("^[A-Za-z0-9._/-]+$", var.github_branch)) && !strcontains(var.github_branch, "*")
     error_message = "github_branch must be an exact branch name with no wildcards."
+  }
+}
+
+variable "github_environment" {
+  description = "Optional GitHub Actions environment name (e.g. 'production'). When set, OIDC sub matches :environment:<name> instead of :ref:refs/heads/<branch>."
+  type        = string
+  default     = "production"
+
+  validation {
+    condition     = var.github_environment == "" || (can(regex("^[A-Za-z0-9._-]+$", var.github_environment)) && !strcontains(var.github_environment, "*"))
+    error_message = "github_environment must be empty or an exact environment name with no wildcards."
   }
 }
 

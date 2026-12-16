@@ -21,6 +21,9 @@ jobs:
   deploy:
     name: Upload to S3 & Invalidate CloudFront
     runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://jurczak.live
 
     steps:
       - name: Checkout repository

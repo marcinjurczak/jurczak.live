@@ -27,9 +27,10 @@ enable_cloudfront_free_plan = true
 # GitHub Actions OIDC deploy permissions
 github_repository           = "marcinjurczak/jurczak.live"
 github_branch               = "main"
-github_repository_owner_id  = "" # Optional: numeric GitHub owner ID if OIDC sub includes @<owner_id>
-github_repository_id        = "" # Optional: numeric GitHub repo ID if OIDC sub includes @<repo_id>
-create_github_oidc_provider = true # Set to false if token.actions.githubusercontent.com already exists in IAM
+github_environment          = "production" # Scopes OIDC to the 'production' GitHub environment (set "" for branch-only)
+github_repository_owner_id  = ""           # Optional: numeric GitHub owner ID if OIDC sub includes @<owner_id>
+github_repository_id        = ""           # Optional: numeric GitHub repo ID if OIDC sub includes @<repo_id>
+create_github_oidc_provider = true         # Set to false if token.actions.githubusercontent.com already exists in IAM
 
 # Free AWS Budgets $1.00 cost guardrail (leave empty to skip)
 budget_alert_email = "you@example.com"
