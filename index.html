@@ -368,7 +368,56 @@
 
         <hr class="my-6 border-t border-hairline" />
 
-        <!-- Project 2: Open Source Contribution (Seerr Helm Chart) -->
+        <!-- Project 2: jurczak.live (AWS Terraform IaC) -->
+        <article class="space-y-3">
+          <div class="flex flex-wrap items-baseline justify-between gap-2">
+            <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <h2 class="text-base font-semibold text-ink">jurczak.live</h2>
+              <div class="flex flex-wrap gap-1.5 text-xs">
+                <span class="text-cyan">[terraform]</span>
+                <span class="text-lavender">[aws]</span>
+                <span class="text-cyan">[cloudfront]</span>
+                <span class="text-lavender">[waf]</span>
+                <span class="text-cyan">[oidc]</span>
+              </div>
+            </div>
+            <span class="text-xs text-subtle">2026</span>
+          </div>
+
+          <p class="text-sm leading-relaxed text-muted">
+            The $0/month AWS infrastructure powering this site - private S3 origin behind
+            CloudFront OAC, AWS WAFv2, native S3 Terraform state locking, keyless GitHub Actions
+            OIDC deploys, and AWS Budgets guardrails.
+          </p>
+
+          <div class="flex flex-wrap items-center gap-4 pt-1 text-xs">
+            <a
+              href="https://github.com/marcinjurczak/jurczak.live"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="text-ink hover:text-cyan transition-colors"
+            >
+              [github ↗]
+            </a>
+            <button
+              type="button"
+              id="portfolio-infra-inspect-btn"
+              hx-get="/partials/project/jurczak-live"
+              hx-target="#portfolio-infra-details"
+              hx-swap="innerHTML"
+              class="text-muted hover:text-lavender transition-colors cursor-pointer"
+            >
+              [inspect]
+            </button>
+          </div>
+
+          <!-- HTMX Target for AWS Architecture Summary -->
+          <div id="portfolio-infra-details" class="empty:hidden"></div>
+        </article>
+
+        <hr class="my-6 border-t border-hairline" />
+
+        <!-- Project 3: Open Source Contribution (Seerr Helm Chart) -->
         <article class="space-y-2.5">
           <div class="flex flex-wrap items-baseline justify-between gap-2">
             <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
@@ -761,8 +810,8 @@
           summary: 'AWS, Terraform, Ansible',
           details: [
             { area: 'AWS Compute & Scale', items: 'EC2, Auto Scaling, ephemeral Spot Instances, ECS Fargate' },
-            { area: 'AWS Core', items: 'VPC, IAM, S3' },
-            { area: 'Provisioning', items: 'Terraform (autoscaling runner fleets, ECS Fargate pipelines, Trivy MR gates)' },
+            { area: 'AWS Core & Edge', items: 'VPC, IAM (OIDC), S3, CloudFront (OAC), ACM, Route 53, Budgets' },
+            { area: 'Provisioning', items: 'Terraform (autoscaling runner fleets, ECS Fargate pipelines, S3/CloudFront stacks, native S3 lockfiles, Trivy MR gates)' },
             { area: 'Configuration Mgmt', items: 'Ansible (idempotent roles, sysctl tuning, repeatable workstation setups)' },
             { area: 'Certification', items: 'AWS Certified Solutions Architect – Associate (SAA-C03)' },
           ],
@@ -786,7 +835,7 @@
             { area: 'Platforms', items: 'Git, GitHub Actions, GitLab CI/CD, GitLab Runner, Jenkins' },
             { area: 'Runner Fleets', items: 'Self-hosted GitHub Actions (~64 Linux/Windows executors), Kubernetes ARC, EC2 Auto Scaling GitLab Runners' },
             { area: 'GitOps & Automation', items: 'FluxCD, Renovate, ephemeral kind reconciliation smoke tests' },
-            { area: 'Release Pipelines', items: 'In-place WAR deployments, LLM-assisted MR risk analysis, job timeouts & health checks' },
+            { area: 'Release Pipelines', items: 'Keyless AWS OIDC deploys, in-place WAR deployments, LLM-assisted MR risk analysis, job timeouts & health checks' },
           ],
         },
         {
@@ -806,7 +855,8 @@
           summary: 'Trivy, Coverity, SOPS, k6',
           details: [
             { area: 'Static & IaC Scanning', items: 'Trivy (Terraform security gates), Coverity (C/C++ SAST & PR triage), gitleaks, kube-linter' },
-            { area: 'Secrets & Identity', items: 'SOPS + Age encryption, Authentik SSO' },
+            { area: 'Secrets & Identity', items: 'SOPS + Age encryption, Authentik SSO, keyless GitHub IAM OIDC' },
+            { area: 'Edge & Cloud Security', items: 'AWS WAFv2 (Common, IP Reputation, rate limits), CloudFront OAC, HSTS/CSP headers' },
             { area: 'Cluster Hardening', items: 'Pod Security Admission (restricted), NetworkPolicy isolation' },
             { area: 'Load & Stress Testing', items: 'k6, k6-operator' },
           ],
@@ -844,6 +894,7 @@
       ];
 
       let homelabExpanded = false;
+      let portfolioInfraExpanded = false;
 
       function renderStackPartial(category) {
         if (!category || category === 'all') {
@@ -925,6 +976,33 @@
           </div>`;
       }
 
+      function renderPortfolioInfraInspectPartial() {
+        portfolioInfraExpanded = !portfolioInfraExpanded;
+        const btn = document.getElementById('portfolio-infra-inspect-btn');
+        if (btn) {
+          btn.textContent = portfolioInfraExpanded ? '[close]' : '[inspect]';
+        }
+        if (!portfolioInfraExpanded) {
+          return '';
+        }
+        return `
+          <div class="htmx-fade mt-4 p-4 bg-surface/70 border border-hairline rounded-[2px] text-xs space-y-2.5 text-muted">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1.5 text-ink/90">
+              <span><span class="text-cyan">origin:</span> Private S3 (Block Public Access, SSE-S3, OAC SigV4)</span>
+              <span><span class="text-lavender">edge / waf:</span> CloudFront Free Plan + WAFv2 (Common, IP Rep, rate limit)</span>
+              <span><span class="text-cyan">headers / tls:</span> ACM TLS, HSTS, CSP, X-Frame-Options, nosniff</span>
+              <span><span class="text-lavender">ci / cd:</span> Keyless GitHub Actions IAM OIDC (production env locked)</span>
+              <span><span class="text-cyan">state:</span> Remote S3 backend + native Terraform 1.10+ S3 lockfiles</span>
+              <span><span class="text-lavender">cost:</span> $0.00/mo flat-rate Free Plan + $1.00 AWS Budgets alert</span>
+            </div>
+            <p class="leading-relaxed pt-1 border-t border-hairline/70">
+              Managed with Terraform under <span class="text-ink/90">infra/</span> and validated in CI.
+              Every push to <span class="text-ink/90">main</span> syncs static assets to S3 and
+              invalidates CloudFront with zero stored AWS credentials.
+            </p>
+          </div>`;
+      }
+
       /**
        * Lightweight XHR interceptor for `/partials/*` routes so genuine HTMX
        * attributes (`hx-get`, `hx-target`, `hx-swap`) work in a single static file.
@@ -957,6 +1035,8 @@
               updateActiveStackFilterUI(cat);
             } else if (parsed.pathname === '/partials/project/homelab') {
               html = renderHomelabInspectPartial();
+            } else if (parsed.pathname === '/partials/project/jurczak-live') {
+              html = renderPortfolioInfraInspectPartial();
             }
           } catch (err) {
             html = '<p class="text-xs text-muted">Unable to load partial.</p>';
@@ -1135,6 +1215,20 @@
           label: 'Open homelab on GitHub',
           hint: '↗',
           action: () => window.open('https://github.com/marcinjurczak/homelab', '_blank', 'noopener'),
+        },
+        {
+          label: 'Open jurczak.live on GitHub',
+          hint: '↗',
+          action: () => window.open('https://github.com/marcinjurczak/jurczak.live', '_blank', 'noopener'),
+        },
+        {
+          label: 'Inspect AWS Infra (jurczak.live)',
+          hint: 'infra',
+          action: () => {
+            setActiveSection(2, true);
+            const btn = document.getElementById('portfolio-infra-inspect-btn');
+            if (btn && !portfolioInfraExpanded) btn.click();
+          },
         },
         {
           label: 'Open AWS SAA-C03 Credly Badge',

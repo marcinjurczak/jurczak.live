@@ -14,7 +14,7 @@ The site consists of [`index.html`](./index.html) and a custom terminal SVG favi
 |---|---------|-------------|
 | `01` | **Overview** (`#overview`) | Summary bio, AWS Solutions Architect – Associate (SAA-C03) certification, Gdańsk University of Technology CS degrees, and languages. |
 | `02` | **Experience** (`#experience`) | Career highlights across Hapag-Lloyd Knowledge Center and Intel Technology Poland. |
-| `03` | **Projects** (`#projects`) | Bare-metal GitOps [`homelab`](https://github.com/marcinjurczak/homelab) (with an interactive `[inspect]` architecture drawer), [Seerr Helm chart PR #2979](https://github.com/seerr-team/seerr/pull/2979), Ansible workstation IaC, and the Typst Markdown [CV](https://github.com/marcinjurczak/cv). |
+| `03` | **Projects** (`#projects`) | Bare-metal GitOps [`homelab`](https://github.com/marcinjurczak/homelab) and AWS Terraform [`jurczak.live`](https://github.com/marcinjurczak/jurczak.live) (both with interactive `[inspect]` drawers), [Seerr Helm chart PR #2979](https://github.com/seerr-team/seerr/pull/2979), Ansible workstation IaC, and the Typst Markdown [CV](https://github.com/marcinjurczak/cv). |
 | `04` | **Stack** (`#stack`) | Filterable technical stack covering Cloud & IaC, Containers & Orchestration, CI/CD, Observability, Security & Testing, Networking, Programming, and Linux & Systems. |
 | `05` | **Links / Contact** (`#contact`) | Links to GitHub, LinkedIn, compiled [CV PDF](https://marcinjurczak.github.io/cv/), homelab repository, and the quick-jump trigger. |
 
@@ -25,7 +25,7 @@ The site consists of [`index.html`](./index.html) and a custom terminal SVG favi
   - `1`–`5` - jump directly to a section
   - `/` - open the **Quick Jump** command palette (`↑`/`↓` or `Ctrl+j`/`Ctrl+k` to navigate, `Enter` to execute, `Esc` to close)
 - **Scroll-synced focus**: Tracks scroll position smoothly across the full page height to highlight the active section border and corresponding sidebar item as you scroll.
-- **HTMX partial swaps**: Stack category filters (`/partials/stack?cat=...`) and the homelab `[inspect]` toggle (`/partials/project/homelab`) use genuine HTMX attributes (`hx-get`, `hx-target`, `hx-swap`).
+- **HTMX partial swaps**: Stack category filters (`/partials/stack?cat=...`) and the project `[inspect]` drawers (`/partials/project/homelab`, `/partials/project/jurczak-live`) use genuine HTMX attributes (`hx-get`, `hx-target`, `hx-swap`).
 - **Standalone client-side XHR shim**: An inline `XMLHttpRequest` interceptor serves `/partials/*` routes locally so the page works as a pure static file without a backend.
 
 ## Tech Stack
