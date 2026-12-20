@@ -1,8 +1,8 @@
 # Copy to `infra/backend.hcl` (or paste output from `infra/bootstrap` -> `terraform output -raw backend_hcl`).
 # Initialize with: terraform init -backend-config=backend.hcl
 
-bucket       = "portfolio-tfstate-<ACCOUNT_ID>-eu-central-1"
+bucket       = "portfolio-tfstate-<ACCOUNT_ID>-eu-north-1"
 key          = "portfolio/terraform.tfstate"
-region       = "eu-central-1"
+region       = "eu-north-1"
 encrypt      = true
 use_lockfile = true

@@ -42,3 +42,12 @@ jobs:
         run: |
           terraform init -backend=false -lockfile=readonly
           terraform validate
+
+      - name: Security scan Terraform (Trivy IaC)
+        uses: aquasecurity/trivy-action@0.30.0
+        with:
+          scan-type: "config"
+          scan-ref: "infra"
+          severity: "HIGH,CRITICAL"
+          exit-code: "1"
+          trivyignores: "infra/.trivyignore.yaml"

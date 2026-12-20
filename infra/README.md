@@ -18,25 +18,27 @@ flowchart LR
 
 ### Security & Well-Architected Defaults
 
-- **Private S3 origin**: Block Public Access enabled, `BucketOwnerEnforced` (ACLs disabled), SSE-S3 (`AES256`) + Bucket Keys, versioning + lifecycle expiration, HTTPS-only bucket policy (`DenyInsecureTransport`).
+- **Private S3 origin**: Block Public Access enabled, `BucketOwnerEnforced` (ACLs disabled), SSE-S3 (`AES256`) with SSE-C uploads blocked (`blocked_encryption_types = ["SSE-C"]`), versioning + lifecycle expiration (including expired delete-marker cleanup), HTTPS-only bucket policy (`DenyInsecureTransport`).
 - **CloudFront OAC**: Modern Origin Access Control (`sigv4`, always sign) scoped with both `AWS:SourceArn` and `AWS:SourceAccount` in the S3 bucket policy.
 - **Edge protection**: AWS WAFv2 (`AWSManagedRulesCommonRuleSet`, `AWSManagedRulesAmazonIpReputationList`, and a 1,000 req/5-min IP rate limit) + strict browser security headers (HSTS, CSP, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`).
 - **Keyless CI/CD**: GitHub Actions authenticates to AWS via IAM OIDC (`sts:AssumeRoleWithWebIdentity`) restricted strictly to the `production` GitHub environment (`repo:marcinjurczak@<owner_id>/jurczak.live@<repo_id>:environment:production`, branch policy locked to `main`).
 - **Remote state with native S3 locking**: Uses Terraform 1.10+ `use_lockfile = true` on a dedicated encrypted/versioned S3 bucket (no DynamoDB table required).
-- **Cost guardrail**: Free AWS Budgets email alert at 50% actual ($0.50), 100% actual ($1.00), and 100% forecasted ($1.00).
+- **Cost guardrails**: Free AWS Budgets email alert at 50% actual ($0.50), 100% actual ($1.00), and 100% forecasted ($1.00) with `include_credit = false`, plus free AWS Cost Anomaly Detection (`$1.00` daily threshold) and active Cost Allocation Tags.
 
 ## $0.00/month Cost Breakdown
 
 | Component | Monthly Cost | Notes |
 | --- | --- | --- |
-| CloudFront Flat-Rate **FREE** Plan | **$0.00** | 1M requests + 100 GB transfer/mo, **no overage fees**, includes WAF + DDoS protection |
-| Amazon S3 (site + state buckets) | **$0.00** | Free Plan includes **5 GB S3 storage credits/mo** (site is ~56 KB) |
+| Amazon CloudFront | **$0.00** | Always Free PAYG tier (1 TB transfer + 10M requests/mo, `PriceClass_100`) — or optional Flat-Rate **FREE** Plan (100 GB + 1M reqs/mo, no overage fees, includes WAF + DDoS + 5 GB S3 storage credits when eligible) |
+| Amazon S3 (site + state buckets) | **$0.00** | ~766 KiB total; on legacy accounts past the 12-month S3 Free Tier, steady-state S3 API requests cost `~$0.0004/mo` (rounds to **$0.00** on invoices) |
 | AWS Certificate Manager (ACM) | **$0.00** | Public TLS certificates for CloudFront are always free |
-| DNS (Route 53 *or* Cloudflare) | **$0.00** | Route 53 hosted zone is bundled at **$0/mo** when attached to the Free Plan; Cloudflare DNS is also **$0/mo** |
+| DNS (Cloudflare *or* Route 53) | **$0.00** | Cloudflare Free DNS is **$0/mo**; Route 53 hosted zone is bundled at **$0/mo** only when attached to an eligible CloudFront Flat-Rate FREE Plan |
 | CloudFront invalidations | **$0.00** | First 1,000 invalidation paths/mo are free (`/*` = 1 path per deploy) |
-| AWS Budgets | **$0.00** | First 2 budgets per account are free |
+| AWS Budgets & Cost Anomaly Detection | **$0.00** | Monitoring-only budgets (no actions) and Cost Anomaly Detection are unlimited and free (first 2 action-enabled budgets are also free) |
 
-> **Important account note**: CloudFront Flat-Rate Plans require a standard paid-plan AWS account (they are not available on the 6-month Free Account Plan). If your account is on the 6-month Free Account Plan or you already used your 3 Free Flat-Rate Plans, set `enable_cloudfront_free_plan = false` in `terraform.tfvars` to use CloudFront's permanent Pay-As-You-Go Always Free tier (1 TB transfer + 10M requests/mo) and keep `dns_provider = "none"` or `"external"` (Cloudflare) so Route 53 doesn't add $0.50/mo.
+> **Important billing notes**:
+> - **CloudFront Flat-Rate FREE Plan eligibility**: Set `enable_cloudfront_free_plan = true` only on accounts/distributions eligible for Pricing Plan Manager's Flat-Rate FREE tier. If AWS rejects the subscription with `ValidationException`, keep `enable_cloudfront_free_plan = false` so standalone PAYG WAF (`$8.00/mo`) is not left active, and use `cloudfront_price_class = "PriceClass_100"` on CloudFront's Always Free PAYG tier (1 TB transfer + 10M requests/mo) with external Cloudflare DNS (`dns_provider = "external"`).
+> - **Avoid programmatic Cost Explorer API calls**: `aws ce get-cost-and-usage` and `aws ce get-cost-forecast` cost **$0.01 per request**. Use the free AWS Billing web console, `aws budgets describe-budgets`, or `aws freetier get-free-tier-usage` instead.
 
 ## Prerequisites
 
@@ -100,11 +102,11 @@ DIST_ID=$(terraform output -raw cloudfront_distribution_id)
 
 aws s3 cp ../index.html "s3://${BUCKET}/index.html" \
   --content-type "text/html; charset=utf-8" \
-  --cache-control "public, max-age=300, s-maxage=86400, must-revalidate"
+  --cache-control "public, max-age=300, s-maxage=31536000, must-revalidate"
 
 aws s3 cp ../favicon.svg "s3://${BUCKET}/favicon.svg" \
   --content-type "image/svg+xml" \
-  --cache-control "public, max-age=604800"
+  --cache-control "public, max-age=604800, s-maxage=31536000"
 
 aws cloudfront create-invalidation --distribution-id "${DIST_ID}" --paths "/*"
 ```
@@ -154,4 +156,4 @@ terraform plan -lock=false
 
 ## Teardown Note
 
-`aws_s3_bucket.tfstate`, `aws_s3_bucket.site`, and `aws_route53_zone.portfolio` set `lifecycle { prevent_destroy = true }` to guard against accidental deletion. For an intentional `terraform destroy`, temporarily set `prevent_destroy = false` (or remove the lifecycle block), empty all object versions from the S3 site bucket first, and then run `terraform destroy` — Terraform will cancel `aws_pricingplanmanager_subscription` first (free-tier subscriptions cancel immediately) before deleting CloudFront, WAF, and the optional Route 53 zone.
+`aws_s3_bucket.tfstate`, `aws_s3_bucket.site`, `aws_cloudfront_distribution.portfolio`, and `aws_route53_zone.portfolio` set `lifecycle { prevent_destroy = true }` to guard against accidental deletion. For an intentional `terraform destroy`, temporarily set `prevent_destroy = false` (or remove the lifecycle block), empty all object versions from the S3 site bucket first, and then run `terraform destroy` — Terraform will cancel `aws_pricingplanmanager_subscription` first (free-tier subscriptions cancel immediately) before deleting CloudFront, WAF, and the optional Route 53 zone.
