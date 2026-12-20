@@ -1,6 +1,10 @@
-# Dynamically resolve AWS managed cache policy (never hardcode UUIDs).
+# Dynamically resolve AWS managed policies (never hardcode UUIDs).
 data "aws_cloudfront_cache_policy" "caching_optimized" {
   name = "Managed-CachingOptimized"
+}
+
+data "aws_cloudfront_response_headers_policy" "managed_security_headers" {
+  name = "Managed-SecurityHeadersPolicy"
 }
 
 resource "aws_cloudfront_origin_access_control" "site" {
@@ -15,7 +19,11 @@ resource "aws_cloudfront_origin_access_control" "site" {
   }
 }
 
+# Custom response headers policy is only supported on PAYG distributions
+# (CloudFront Flat-Rate FREE tier requires AWS Managed-SecurityHeadersPolicy).
 resource "aws_cloudfront_response_headers_policy" "security_headers" {
+  count = var.enable_cloudfront_free_plan ? 0 : 1
+
   name    = "${var.project_name}-security-headers"
   comment = "Browser security headers tailored for the portfolio static site"
 
@@ -56,6 +64,7 @@ resource "aws_cloudfront_distribution" "portfolio" {
   enabled             = true
   is_ipv6_enabled     = true
   http_version        = "http2and3"
+  price_class         = var.enable_cloudfront_free_plan ? "PriceClass_All" : var.cloudfront_price_class
   default_root_object = "index.html"
   comment             = "Static portfolio site (${var.project_name})"
   aliases             = local.domain_aliases
@@ -68,13 +77,17 @@ resource "aws_cloudfront_distribution" "portfolio" {
   }
 
   default_cache_behavior {
-    target_origin_id           = "s3-portfolio-origin"
-    viewer_protocol_policy     = "redirect-to-https"
-    allowed_methods            = ["GET", "HEAD"]
-    cached_methods             = ["GET", "HEAD"]
-    compress                   = true
-    cache_policy_id            = data.aws_cloudfront_cache_policy.caching_optimized.id
-    response_headers_policy_id = aws_cloudfront_response_headers_policy.security_headers.id
+    target_origin_id       = "s3-portfolio-origin"
+    viewer_protocol_policy = "redirect-to-https"
+    allowed_methods        = ["GET", "HEAD"]
+    cached_methods         = ["GET", "HEAD"]
+    compress               = true
+    cache_policy_id        = data.aws_cloudfront_cache_policy.caching_optimized.id
+    response_headers_policy_id = (
+      var.enable_cloudfront_free_plan
+      ? data.aws_cloudfront_response_headers_policy.managed_security_headers.id
+      : aws_cloudfront_response_headers_policy.security_headers[0].id
+    )
   }
 
   # S3 OAC without s3:ListBucket returns 403 for missing keys; serve index.html
@@ -83,14 +96,14 @@ resource "aws_cloudfront_distribution" "portfolio" {
     error_code            = 403
     response_code         = 404
     response_page_path    = "/index.html"
-    error_caching_min_ttl = 60
+    error_caching_min_ttl = 86400
   }
 
   custom_error_response {
     error_code            = 404
     response_code         = 404
     response_page_path    = "/index.html"
-    error_caching_min_ttl = 60
+    error_caching_min_ttl = 86400
   }
 
   restrictions {
@@ -104,6 +117,10 @@ resource "aws_cloudfront_distribution" "portfolio" {
     acm_certificate_arn            = local.has_custom_domain ? aws_acm_certificate_validation.portfolio[0].certificate_arn : null
     ssl_support_method             = local.has_custom_domain ? "sni-only" : null
     minimum_protocol_version       = local.has_custom_domain ? "TLSv1.2_2021" : "TLSv1"
+  }
+
+  lifecycle {
+    prevent_destroy = true
   }
 }
 
