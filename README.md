@@ -49,10 +49,13 @@ Then visit `http://localhost:8000`.
 
 This repository also includes a $0/month AWS infrastructure stack under [`infra/`](./infra/README.md):
 
-- **Private S3 + CloudFront (OAC)** with custom security headers and HTTPS redirect
-- **CloudFront Flat-Rate FREE Plan** ($0/month, no overage fees, bundling AWS WAFv2, 5 GB S3 storage credits, AWS `Managed-SecurityHeadersPolicy` + `<meta>` CSP, and external Cloudflare DNS)
-- **Remote Terraform state** in S3 with native S3 lockfiles (`infra/bootstrap/`)
-- **Keyless GitHub Actions CI/CD** via AWS IAM OIDC (`.github/workflows/deploy.yml`)
-- **AWS Budgets** $1.00 cost alert guardrail
+- **Private S3 + CloudFront (OAC)** with HTTPS redirect, HTTP/2+3, AWS `Managed-SecurityHeadersPolicy` + `<meta>` CSP, and long-lived edge caching (`s-maxage=31536000`, 24h error cache)
+- **CloudFront Flat-Rate FREE Plan** ($0/month, no overage fees, bundling AWS WAFv2, DDoS protection, 5 GB S3 storage credits, and external Cloudflare DNS)
+- **Remote Terraform state** in S3 with native S3 lockfiles (`infra/bootstrap/`) and automated expired delete-marker cleanup
+- **Keyless GitHub Actions CI/CD (OIDC)**:
+  - [`.github/workflows/deploy.yml`](./.github/workflows/deploy.yml) — deploys `index.html` & `favicon.svg` to S3 and invalidates CloudFront via a minimal deploy role scoped to the `production` environment
+  - [`.github/workflows/terraform-validate.yml`](./.github/workflows/terraform-validate.yml) — runs `terraform fmt -check`, `terraform validate`, and Trivy IaC security scanning on PRs/pushes touching `infra/`
+  - [`.github/workflows/terraform-plan.yml`](./.github/workflows/terraform-plan.yml) — runs read-only `terraform plan -lock=false` on same-repo PRs (posting sanitized diffs) and weekly Monday drift detection via a separate read-only OIDC role (`terraform apply` intentionally remains manual via AWS SSO)
+- **Cost guardrails ($0/month)** — AWS Budgets (`$1.00` monthly alert with `include_credit = false`), AWS Cost Anomaly Detection (`$1.00` daily threshold), active Cost Allocation Tags (`Project`, `ManagedBy`, `Repo`, `Component`), and Cost Optimization Hub
 
 See [`infra/README.md`](./infra/README.md) for the step-by-step bootstrap and deployment guide.

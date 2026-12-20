@@ -1,0 +1,167 @@
+name: Terraform Plan & Drift Check
+
+on:
+  pull_request:
+    paths:
+      - "infra/**"
+      - ".github/workflows/terraform-plan.yml"
+  schedule:
+    # Weekly read-only drift check (Mondays at 08:00 UTC)
+    - cron: "0 8 * * 1"
+  workflow_dispatch:
+
+permissions:
+  id-token: write # Required for GitHub Actions -> AWS IAM OIDC (read-only role)
+  contents: read
+  pull-requests: write # Required to post/update sanitized PR plan comments
+
+concurrency:
+  group: terraform-plan-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    name: Read-Only Terraform Plan
+    runs-on: ubuntu-latest
+    # Never run AWS OIDC auth on forked PRs.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify required GitHub repository secrets
+        run: |
+          missing=0
+          for var in AWS_TERRAFORM_PLAN_ROLE_ARN TF_STATE_BUCKET BUDGET_ALERT_EMAIL; do
+            if [ -z "${!var}" ]; then
+              echo "::error::Missing repository secret: $var"
+              missing=1
+            fi
+          done
+          exit $missing
+        env:
+          AWS_TERRAFORM_PLAN_ROLE_ARN: ${{ secrets.AWS_TERRAFORM_PLAN_ROLE_ARN }}
+          TF_STATE_BUCKET: ${{ secrets.TF_STATE_BUCKET }}
+          BUDGET_ALERT_EMAIL: ${{ secrets.BUDGET_ALERT_EMAIL }}
+
+      - name: Configure AWS credentials via read-only OIDC role
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_TERRAFORM_PLAN_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'eu-north-1' }}
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.15.9"
+          terraform_wrapper: false
+
+      - name: Terraform Init (remote state, lockfile readonly)
+        working-directory: infra
+        run: |
+          terraform init -input=false -lockfile=readonly \
+            -backend-config="bucket=${TF_STATE_BUCKET}" \
+            -backend-config="key=portfolio/terraform.tfstate" \
+            -backend-config="region=${AWS_REGION}"
+        env:
+          TF_STATE_BUCKET: ${{ secrets.TF_STATE_BUCKET }}
+          AWS_REGION: ${{ vars.AWS_REGION || 'eu-north-1' }}
+
+      - name: Terraform Plan (read-only, -lock=false)
+        id: plan
+        working-directory: infra
+        run: |
+          set +e
+          terraform plan -lock=false -no-color -detailed-exitcode -input=false > plan.txt 2>&1
+          code=$?
+          set -e
+          echo "exitcode=$code" >> "$GITHUB_OUTPUT"
+
+          # Print sanitized output (redact 12-digit AWS account IDs in public logs)
+          sed -E 's/[0-9]{12}/<ACCOUNT_ID>/g' plan.txt > plan-sanitized.txt
+          cat plan-sanitized.txt
+
+          if [ "$code" -eq 1 ]; then
+            echo "::error::Terraform plan failed."
+            exit 1
+          fi
+        env:
+          TF_VAR_aws_region: ${{ vars.AWS_REGION || 'eu-north-1' }}
+          TF_VAR_domain_name: ${{ vars.TF_DOMAIN_NAME || 'jurczak.live' }}
+          TF_VAR_dns_provider: ${{ vars.TF_DNS_PROVIDER || 'external' }}
+          TF_VAR_enable_cloudfront_free_plan: ${{ vars.TF_ENABLE_CLOUDFRONT_FREE_PLAN || 'true' }}
+          TF_VAR_github_repository: ${{ github.repository }}
+          TF_VAR_github_repository_owner_id: ${{ github.repository_owner_id }}
+          TF_VAR_github_repository_id: ${{ github.repository_id }}
+          TF_VAR_budget_alert_email: ${{ secrets.BUDGET_ALERT_EMAIL }}
+
+      - name: Post or update PR plan comment
+        if: always() && github.event_name == 'pull_request' && steps.plan.outputs.exitcode != ''
+        uses: actions/github-script@v7
+        env:
+          PLAN_EXIT_CODE: ${{ steps.plan.outputs.exitcode }}
+        with:
+          script: |
+            const fs = require('fs');
+            const marker = '<!-- terraform-plan-comment -->';
+            const code = process.env.PLAN_EXIT_CODE;
+            const status =
+              code === '0' ? 'No changes (0 drift)' :
+              code === '2' ? 'Changes planned (review diff below)' :
+              'Plan failed';
+
+            let output = fs.existsSync('infra/plan-sanitized.txt')
+              ? fs.readFileSync('infra/plan-sanitized.txt', 'utf8')
+              : 'No plan output captured.';
+
+            const maxLen = 58000;
+            if (output.length > maxLen) {
+              output = output.slice(0, maxLen) + '\n... (truncated; see workflow logs)';
+            }
+
+            const body = [
+              marker,
+              `### Read-Only Terraform Plan: **${status}**`,
+              '',
+              '> Executed via read-only OIDC role (`terraform plan -lock=false`). Applies remain manual via local AWS SSO.',
+              '',
+              '<details><summary>Show Plan Output</summary>',
+              '',
+              '```hcl',
+              output.trim(),
+              '```',
+              '',
+              '</details>',
+            ].join('\n');
+
+            const { owner, repo } = context.repo;
+            const issue_number = context.issue.number;
+            const comments = await github.paginate(github.rest.issues.listComments, {
+              owner,
+              repo,
+              issue_number,
+            });
+            const existing = comments.find((c) => c.body && c.body.includes(marker));
+
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner,
+                repo,
+                comment_id: existing.id,
+                body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner,
+                repo,
+                issue_number,
+                body,
+              });
+            }
+
+      - name: Fail scheduled or manual check on drift
+        if: github.event_name != 'pull_request' && steps.plan.outputs.exitcode == '2'
+        run: |
+          echo "::warning::Infrastructure drift detected between main and live AWS state. Review the plan output above and reconcile locally via AWS SSO."
+          exit 1
