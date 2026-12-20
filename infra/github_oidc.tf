@@ -87,3 +87,225 @@ resource "aws_iam_role_policy" "github_deploy" {
   role   = aws_iam_role.github_deploy.id
   policy = data.aws_iam_policy_document.github_deploy_permissions.json
 }
+
+# ------------------------------------------------------------------------------
+# Read-only IAM OIDC role for PR `terraform plan -lock=false` and scheduled
+# drift checks (zero AWS write/delete permissions; never trusted by forks).
+# ------------------------------------------------------------------------------
+locals {
+  tfstate_bucket_name = (
+    var.tfstate_bucket_name != ""
+    ? var.tfstate_bucket_name
+    : "${var.project_name}-tfstate-${data.aws_caller_identity.current.account_id}-${var.aws_region}"
+  )
+  tfstate_bucket_arn  = "arn:aws:s3:::${local.tfstate_bucket_name}"
+  github_tf_plan_role = "${var.project_name}-github-actions-tf-plan"
+}
+
+data "aws_iam_policy_document" "github_terraform_plan_assume_role" {
+  statement {
+    sid     = "AllowGitHubActionsReadOnlyPlan"
+    effect  = "Allow"
+    actions = ["sts:AssumeRoleWithWebIdentity"]
+
+    principals {
+      type        = "Federated"
+      identifiers = [local.github_oidc_provider_arn]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "token.actions.githubusercontent.com:aud"
+      values   = ["sts.amazonaws.com"]
+    }
+
+    condition {
+      test     = "StringEquals"
+      variable = "token.actions.githubusercontent.com:sub"
+      values = [
+        "${local.github_repo_prefix}:pull_request",
+        "${local.github_repo_prefix}:ref:refs/heads/${var.github_branch}",
+      ]
+    }
+  }
+}
+
+resource "aws_iam_role" "github_terraform_plan" {
+  name               = local.github_tf_plan_role
+  description        = "Strictly read-only OIDC role for GitHub Actions Terraform PR plans and drift checks."
+  assume_role_policy = data.aws_iam_policy_document.github_terraform_plan_assume_role.json
+}
+
+data "aws_iam_policy_document" "github_terraform_plan_permissions" {
+  statement {
+    sid       = "ReadTerraformStateBucket"
+    effect    = "Allow"
+    actions   = ["s3:ListBucket"]
+    resources = [local.tfstate_bucket_arn]
+  }
+
+  statement {
+    sid       = "ReadTerraformStateObject"
+    effect    = "Allow"
+    actions   = ["s3:GetObject"]
+    resources = ["${local.tfstate_bucket_arn}/${var.project_name}/terraform.tfstate"]
+  }
+
+  statement {
+    sid    = "ReadSiteBucketConfiguration"
+    effect = "Allow"
+    actions = [
+      "s3:GetAccelerateConfiguration",
+      "s3:GetBucketAcl",
+      "s3:GetBucketCORS",
+      "s3:GetBucketLocation",
+      "s3:GetBucketLogging",
+      "s3:GetBucketObjectLockConfiguration",
+      "s3:GetBucketOwnershipControls",
+      "s3:GetBucketPolicy",
+      "s3:GetBucketPublicAccessBlock",
+      "s3:GetBucketRequestPayment",
+      "s3:GetBucketTagging",
+      "s3:GetBucketVersioning",
+      "s3:GetBucketWebsite",
+      "s3:GetEncryptionConfiguration",
+      "s3:GetLifecycleConfiguration",
+      "s3:GetReplicationConfiguration",
+      "s3:ListBucket",
+    ]
+    resources = [aws_s3_bucket.site.arn]
+  }
+
+  statement {
+    sid    = "ReadCloudFrontDistribution"
+    effect = "Allow"
+    actions = [
+      "cloudfront:GetDistribution",
+      "cloudfront:GetDistributionConfig",
+      "cloudfront:ListTagsForResource",
+    ]
+    resources = [aws_cloudfront_distribution.portfolio.arn]
+  }
+
+  statement {
+    sid    = "ReadCloudFrontOAC"
+    effect = "Allow"
+    actions = [
+      "cloudfront:GetOriginAccessControl",
+      "cloudfront:GetOriginAccessControlConfig",
+    ]
+    resources = [
+      "arn:aws:cloudfront::${data.aws_caller_identity.current.account_id}:origin-access-control/*",
+    ]
+  }
+
+  statement {
+    sid    = "ReadCloudFrontPolicies"
+    effect = "Allow"
+    actions = [
+      "cloudfront:GetCachePolicy",
+      "cloudfront:GetResponseHeadersPolicy",
+      "cloudfront:ListCachePolicies",
+      "cloudfront:ListResponseHeadersPolicies",
+    ]
+    resources = ["*"]
+  }
+
+  statement {
+    sid    = "ReadWAFv2AndPricingPlan"
+    effect = "Allow"
+    actions = [
+      "wafv2:GetWebACL",
+      "wafv2:ListTagsForResource",
+    ]
+    resources = [
+      "arn:aws:wafv2:us-east-1:${data.aws_caller_identity.current.account_id}:global/webacl/*",
+    ]
+  }
+
+  statement {
+    sid    = "ReadPricingPlanSubscription"
+    effect = "Allow"
+    actions = [
+      "pricingplanmanager:GetSubscription",
+      "pricingplanmanager:ListTagsForResource",
+    ]
+    resources = ["*"]
+  }
+
+  statement {
+    sid    = "ReadACMCertificates"
+    effect = "Allow"
+    actions = [
+      "acm:DescribeCertificate",
+      "acm:ListTagsForCertificate",
+    ]
+    resources = [
+      "arn:aws:acm:us-east-1:${data.aws_caller_identity.current.account_id}:certificate/*",
+    ]
+  }
+
+  statement {
+    sid    = "ReadRoute53Zones"
+    effect = "Allow"
+    actions = [
+      "route53:GetHostedZone",
+      "route53:ListResourceRecordSets",
+      "route53:ListTagsForResource",
+    ]
+    resources = ["arn:aws:route53:::hostedzone/*"]
+  }
+
+  statement {
+    sid    = "ReadPortfolioIAMResources"
+    effect = "Allow"
+    actions = [
+      "iam:GetOpenIDConnectProvider",
+      "iam:GetRole",
+      "iam:GetRolePolicy",
+      "iam:ListAttachedRolePolicies",
+      "iam:ListInstanceProfilesForRole",
+      "iam:ListRolePolicies",
+      "iam:ListRoleTags",
+    ]
+    resources = [
+      local.github_oidc_provider_arn,
+      aws_iam_role.github_deploy.arn,
+      "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/${local.github_tf_plan_role}",
+    ]
+  }
+
+  statement {
+    sid    = "ReadBudgetsGuardrail"
+    effect = "Allow"
+    actions = [
+      "budgets:DescribeBudget",
+      "budgets:DescribeNotificationsForBudget",
+      "budgets:DescribeSubscribersForNotification",
+      "budgets:ListTagsForResource",
+      "budgets:ViewBudget",
+    ]
+    resources = [
+      "arn:aws:budgets::${data.aws_caller_identity.current.account_id}:budget/*",
+    ]
+  }
+
+  # Strictly excludes ce:GetCostAndUsage / ce:GetCostForecast ($0.01/request).
+  statement {
+    sid    = "ReadAnomalyDetectionAndCostTags"
+    effect = "Allow"
+    actions = [
+      "ce:GetAnomalyMonitors",
+      "ce:GetAnomalySubscriptions",
+      "ce:ListCostAllocationTags",
+      "ce:ListTagsForResource",
+    ]
+    resources = ["*"]
+  }
+}
+
+resource "aws_iam_role_policy" "github_terraform_plan" {
+  name   = "${var.project_name}-terraform-readonly-plan"
+  role   = aws_iam_role.github_terraform_plan.id
+  policy = data.aws_iam_policy_document.github_terraform_plan_permissions.json
+}

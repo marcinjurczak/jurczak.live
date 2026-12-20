@@ -137,10 +137,22 @@ variable "create_github_oidc_provider" {
   default     = true
 }
 
+variable "tfstate_bucket_name" {
+  description = "Optional Terraform remote state S3 bucket name for scoping the read-only CI plan role. Leave empty to use the bootstrap naming convention (<project_name>-tfstate-<account_id>-<aws_region>)."
+  type        = string
+  default     = ""
+
+  validation {
+    condition     = var.tfstate_bucket_name == "" || can(regex("^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$", var.tfstate_bucket_name))
+    error_message = "tfstate_bucket_name must be empty or a valid S3 bucket name."
+  }
+}
+
 variable "budget_alert_email" {
   description = "Email address for the AWS Budgets cost guardrail alert. Leave empty to skip creating the budget."
   type        = string
   default     = ""
+  sensitive   = true
 
   validation {
     condition     = var.budget_alert_email == "" || can(regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$", var.budget_alert_email))

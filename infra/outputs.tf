@@ -23,6 +23,11 @@ output "github_deploy_role_arn" {
   value       = aws_iam_role.github_deploy.arn
 }
 
+output "github_terraform_plan_role_arn" {
+  description = "Read-only IAM role ARN assumed by GitHub Actions for PR Terraform plans and drift checks (set as GitHub Actions secret AWS_TERRAFORM_PLAN_ROLE_ARN)."
+  value       = aws_iam_role.github_terraform_plan.arn
+}
+
 output "pricing_plan_status" {
   description = "Status of the CloudFront Flat-Rate FREE plan subscription (null when PAYG mode is used)."
   value       = var.enable_cloudfront_free_plan ? aws_pricingplanmanager_subscription.cloudfront_free[0].status : null

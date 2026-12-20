@@ -6,14 +6,16 @@ Zero-cost, production-hardened AWS static hosting stack for the portfolio site, 
 
 ```mermaid
 flowchart LR
-  User["Visitor (HTTPS / HTTP3)"] --> DNS["DNS (CloudFront default, Route 53, or Cloudflare)"]
+  User["Visitor (HTTPS / HTTP3)"] --> DNS["DNS (Cloudflare, Route 53, or CloudFront default)"]
   DNS --> WAF["AWS WAFv2 (Common Rules, IP Reputation, Rate Limit)"]
-  WAF --> CF["Amazon CloudFront (Flat-Rate FREE Plan + Security Headers)"]
+  WAF --> CF["Amazon CloudFront (Flat-Rate FREE Plan + Managed Security Headers)"]
   CF -- "SigV4 via OAC" --> S3["Private Amazon S3 Bucket (Block Public Access + SSE-S3)"]
-  GHA["GitHub Actions (OIDC)"] -- "AssumeRoleWithWebIdentity" --> IAM["Least-Privilege Deploy Role"]
-  IAM -- "s3:PutObject" --> S3
-  IAM -- "CreateInvalidation" --> CF
-  Budgets["AWS Budgets ($1 Alert)"] -. "Email alert" .-> Owner["Owner"]
+  GHA["GitHub Actions (OIDC)"] -- "environment:production" --> DeployRole["Deploy Role (PutObject 2 files + Invalidation)"]
+  DeployRole --> S3
+  DeployRole --> CF
+  GHA -- "same-repo PR / main drift" --> PlanRole["Read-Only Plan Role (zero AWS writes)"]
+  PlanRole -. "terraform plan -lock=false" .-> State["S3 Remote State (tfstate)"]
+  Budgets["AWS Budgets ($1) + Cost Anomaly Detection ($1)"] -. "Email alert" .-> Owner["Owner"]
 ```
 
 ### Security & Well-Architected Defaults
@@ -21,7 +23,12 @@ flowchart LR
 - **Private S3 origin**: Block Public Access enabled, `BucketOwnerEnforced` (ACLs disabled), SSE-S3 (`AES256`) with SSE-C uploads blocked (`blocked_encryption_types = ["SSE-C"]`), versioning + lifecycle expiration (including expired delete-marker cleanup), HTTPS-only bucket policy (`DenyInsecureTransport`).
 - **CloudFront OAC**: Modern Origin Access Control (`sigv4`, always sign) scoped with both `AWS:SourceArn` and `AWS:SourceAccount` in the S3 bucket policy.
 - **Edge protection**: AWS WAFv2 (`AWSManagedRulesCommonRuleSet`, `AWSManagedRulesAmazonIpReputationList`, and a 1,000 req/5-min IP rate limit) + AWS `Managed-SecurityHeadersPolicy` (HSTS, `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `X-XSS-Protection`) paired with a `<meta http-equiv="Content-Security-Policy">` tag in `index.html`.
-- **Keyless CI/CD**: GitHub Actions authenticates to AWS via IAM OIDC (`sts:AssumeRoleWithWebIdentity`) restricted strictly to the `production` GitHub environment (`repo:marcinjurczak@<owner_id>/jurczak.live@<repo_id>:environment:production`, branch policy locked to `main`).
+- **Keyless CI/CD with split OIDC roles**:
+  - **Deploy role** (`portfolio-github-actions-deploy`): Restricted strictly to the `production` GitHub environment (`repo:marcinjurczak@<owner_id>/jurczak.live@<repo_id>:environment:production`, branch policy locked to `main`), allowed only `s3:PutObject` on `index.html` and `favicon.svg` plus `cloudfront:CreateInvalidation`.
+  - **Read-only Terraform plan/drift role** (`portfolio-github-actions-tf-plan`): Restricted to same-repo PRs (`:pull_request`) and `main` scheduled/manual drift checks (`:ref:refs/heads/main`) — never trusted by forks, zero AWS write/delete permissions, and explicitly excludes paid Cost Explorer query APIs (`ce:GetCostAndUsage`). `terraform apply` intentionally remains manual via local AWS SSO to keep CI blast radius minimal.
+- **Automated CI checks**:
+  - `.github/workflows/terraform-validate.yml` runs `terraform fmt -check`, `terraform validate` (`-lockfile=readonly`), and Trivy IaC config scanning (`HIGH,CRITICAL`) pinned by commit SHA.
+  - `.github/workflows/terraform-plan.yml` posts sanitized read-only `terraform plan -lock=false` diffs on PRs (with `budget_alert_email` marked `sensitive = true`) and runs weekly Monday drift detection.
 - **Remote state with native S3 locking**: Uses Terraform 1.10+ `use_lockfile = true` on a dedicated encrypted/versioned S3 bucket (no DynamoDB table required).
 - **Cost guardrails**: Free AWS Budgets email alert at 50% actual ($0.50), 100% actual ($1.00), and 100% forecasted ($1.00) with `include_credit = false`, plus free AWS Cost Anomaly Detection (`$1.00` daily threshold) and active Cost Allocation Tags.
 
@@ -130,6 +137,22 @@ In your GitHub repository go to **Settings -> Secrets and variables -> Actions**
 | `AWS_REGION` | `eu-north-1` (or your `var.aws_region`) |
 
 Every push to `main` touching `index.html` or `favicon.svg` will automatically sync the site to S3 and invalidate CloudFront without storing any static AWS keys in GitHub.
+
+## Step 5: Configure Read-Only Terraform Plan & Drift Detection CI
+
+To enable automated PR plans and weekly Monday drift checks (`.github/workflows/terraform-plan.yml`), add these additional repository secrets under **Settings -> Secrets and variables -> Actions -> Secrets**:
+
+| Secret | Value |
+| --- | --- |
+| `AWS_TERRAFORM_PLAN_ROLE_ARN` | `terraform output -raw github_terraform_plan_role_arn` |
+| `TF_STATE_BUCKET` | `terraform -chdir=infra/bootstrap output -raw state_bucket_name` |
+| `BUDGET_ALERT_EMAIL` | Your `budget_alert_email` (redacted via `sensitive = true` in Terraform) |
+
+Optional repository **Variables** (defaults match `jurczak.live`): `TF_DOMAIN_NAME`, `TF_DNS_PROVIDER`, `TF_ENABLE_CLOUDFRONT_FREE_PLAN`.
+
+- Same-repo PRs touching `infra/` automatically receive a sanitized `terraform plan -lock=false` comment; forked PRs never assume any AWS role.
+- Every Monday at `08:00 UTC` (or on manual `workflow_dispatch`), the workflow checks for live AWS drift against `main` and fails if drift is detected.
+- `terraform apply` intentionally stays local via AWS SSO so CI never holds write permissions over IAM, S3 policies, CloudFront, or WAF.
 
 ## Bootstrap State Recovery
 
