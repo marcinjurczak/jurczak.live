@@ -50,7 +50,7 @@ Then visit `http://localhost:8000`.
 This repository also includes a $0/month AWS infrastructure stack under [`infra/`](./infra/README.md):
 
 - **Private S3 + CloudFront (OAC)** with custom security headers and HTTPS redirect
-- **CloudFront Flat-Rate FREE Plan** ($0/month, no overage fees, bundling AWS WAFv2, 5 GB S3 storage credits, and optional Route 53 hosted zone — or external Cloudflare DNS)
+- **CloudFront Flat-Rate FREE Plan** ($0/month, no overage fees, bundling AWS WAFv2, 5 GB S3 storage credits, AWS `Managed-SecurityHeadersPolicy` + `<meta>` CSP, and external Cloudflare DNS)
 - **Remote Terraform state** in S3 with native S3 lockfiles (`infra/bootstrap/`)
 - **Keyless GitHub Actions CI/CD** via AWS IAM OIDC (`.github/workflows/deploy.yml`)
 - **AWS Budgets** $1.00 cost alert guardrail

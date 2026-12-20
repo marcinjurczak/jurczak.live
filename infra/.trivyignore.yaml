@@ -1,0 +1,11 @@
+misconfigurations:
+  - id: AVD-AWS-0089
+    statement: "S3 access logging disabled by design under $0.00/mo constraint (incurs S3 PUT charges)."
+  - id: AVD-AWS-0132
+    statement: "SSE-S3 (AES256) used instead of KMS CMK ($1.00/mo per key); SSE-C is explicitly blocked."
+  - id: AVD-AWS-0010
+    statement: "CloudFront standard access logging disabled by design under $0.00/mo constraint."
+  - id: AVD-AWS-0011
+    statement: "CloudFront WAFv2 is conditionally attached when enable_cloudfront_free_plan = true; standalone PAYG WAF ($8/mo) is intentionally disabled under $0.00/mo constraint."
+  - id: AVD-AWS-0013
+    statement: "AWS mandates minimum_protocol_version = TLSv1 only when using the default *.cloudfront.net cert (domain_name == ''); custom domains enforce TLSv1.2_2021."
