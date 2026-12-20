@@ -2,7 +2,7 @@
 
 # `jurczak.live`
 
-**Terminal-inspired personal portfolio & production-hardened `$0.00/mo` AWS Terraform stack**
+**Terminal-inspired static site & `$0.00/mo` AWS Terraform stack**
 
 [![Live Site](https://img.shields.io/badge/live-jurczak.live-7dcfff?style=flat-square&logo=amazonaws&logoColor=121316&labelColor=181a1f)](https://jurczak.live/)
 [![Deploy Portfolio to AWS](https://img.shields.io/github/actions/workflow/status/marcinjurczak/jurczak.live/deploy.yml?branch=main&style=flat-square&label=deploy&labelColor=181a1f)](https://github.com/marcinjurczak/jurczak.live/actions/workflows/deploy.yml)
@@ -10,13 +10,13 @@
 [![Terraform Plan & Drift Check](https://img.shields.io/github/actions/workflow/status/marcinjurczak/jurczak.live/terraform-plan.yml?branch=main&style=flat-square&label=tf%20drift%20check&labelColor=181a1f)](https://github.com/marcinjurczak/jurczak.live/actions/workflows/terraform-plan.yml)
 [![Monthly AWS Cost](https://img.shields.io/badge/aws%20cost-%240.00%2Fmo-b4a7f5?style=flat-square&labelColor=181a1f)](./infra/README.md#000month-cost-breakdown)
 
-[Live Site](https://jurczak.live/) · [AWS Infrastructure Guide](./infra/README.md) · [CV (PDF)](https://marcinjurczak.github.io/cv/)
+[Live Site](https://jurczak.live/) · [AWS Infrastructure Guide](./infra/README.md)
 
 </div>
 
 ---
 
-Personal portfolio website for **Marcin Jurczak** (Site Reliability & DevOps Engineer) — built as a zero-bundler, dark-mode TUI static site and hosted on a hardened, `$0.00/month` AWS edge architecture managed with Terraform and keyless GitHub Actions OIDC.
+Minimal, dark-mode TUI static site built as a single zero-bundler HTML file and hosted on a `$0.00/month` AWS edge architecture managed with Terraform and keyless GitHub Actions OIDC.
 
 ## Highlights
 
@@ -57,18 +57,12 @@ flowchart LR
 | <kbd>/</kbd> | Open **Quick Jump** command palette (<kbd>↑</kbd>/<kbd>↓</kbd> or <kbd>Ctrl</kbd>+<kbd>j</kbd>/<kbd>k</kbd>, <kbd>Enter</kbd>, <kbd>Esc</kbd>) |
 
 <details>
-<summary><strong>Portfolio Sections &amp; Interactive Features</strong></summary>
+<summary><strong>Frontend Implementation Details</strong></summary>
 
-| # | Section | Contents |
-| --- | --- | --- |
-| `01` | **Overview** (`#overview`) | Summary bio, AWS Solutions Architect – Associate (`SAA-C03`), Gdańsk University of Technology CS degrees, and languages |
-| `02` | **Experience** (`#experience`) | Career highlights across Hapag-Lloyd Knowledge Center and Intel Technology Poland |
-| `03` | **Projects** (`#projects`) | Bare-metal GitOps [`homelab`](https://github.com/marcinjurczak/homelab) and AWS Terraform [`jurczak.live`](https://github.com/marcinjurczak/jurczak.live) (with interactive `[inspect]` HTMX drawers), [Seerr Helm chart PR #2979](https://github.com/seerr-team/seerr/pull/2979), Ansible workstation IaC, and Typst Markdown [CV](https://github.com/marcinjurczak/cv) |
-| `04` | **Stack** (`#stack`) | HTMX-filterable technical stack across Cloud & IaC, Containers & Orchestration, CI/CD, Observability, Security & Testing, Networking, Programming, and Linux & Systems |
-| `05` | **Links / Contact** (`#contact`) | GitHub, LinkedIn, compiled [CV PDF](https://marcinjurczak.github.io/cv/), homelab repository, and quick-jump trigger |
-
-- **HTMX partial swaps**: Stack category filters (`/partials/stack?cat=...`) and project `[inspect]` drawers (`/partials/project/homelab`, `/partials/project/jurczak-live`) use genuine HTMX attributes (`hx-get`, `hx-target`, `hx-swap`).
-- **Standalone XHR shim**: An inline `XMLHttpRequest` interceptor serves `/partials/*` locally so the page works as a pure static file with no backend.
+- **Zero build step**: Single-file [`index.html`](./index.html) + SVG [`favicon.svg`](./favicon.svg) using Tailwind Play CDN, HTMX 2.0.4, and JetBrains Mono.
+- **Scroll-synced focus**: Tracks scroll position across the viewport to highlight the active section border and sidebar entry.
+- **HTMX partial swaps**: Category filters (`/partials/stack?cat=...`) and expandable `[inspect]` drawers (`/partials/project/*`) use standard HTMX attributes (`hx-get`, `hx-target`, `hx-swap`).
+- **Client-side XHR shim**: An inline `XMLHttpRequest` interceptor resolves `/partials/*` routes in-browser so the page runs purely statically with no backend server.
 
 </details>
 
@@ -84,7 +78,7 @@ flowchart LR
 
 ```text
 .
-├── index.html                        # Standalone TUI portfolio (Tailwind CDN, HTMX, inline XHR shim, <meta> CSP)
+├── index.html                        # Standalone TUI static site (Tailwind CDN, HTMX, inline XHR shim, <meta> CSP)
 ├── favicon.svg                       # Custom terminal SVG favicon
 ├── .github/workflows/
 │   ├── deploy.yml                    # Keyless OIDC static deploy to S3 + CloudFront invalidation
