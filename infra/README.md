@@ -54,7 +54,7 @@ flowchart LR
 | **CloudFront & Edge** | SigV4 OAC scoped by `AWS:SourceArn` + `AWS:SourceAccount`, AWS WAFv2 (Common Rules, IP Reputation, 1,000 req/5m IP limit), `Managed-SecurityHeadersPolicy` + `<meta>` CSP | `prevent_destroy = true` on distribution, `TLSv1.2_2021` on custom domains, `86400s` 403/404 error cache |
 | **Keyless Deploy OIDC** | `portfolio-github-actions-deploy` locked to `environment:production` (`main` branch, immutable GitHub numeric `owner_id` & `repo_id`) | Only `s3:PutObject` on `index.html` + `favicon.svg` and `cloudfront:CreateInvalidation` |
 | **Read-Only Plan OIDC** | `portfolio-github-actions-tf-plan` locked to same-repo PRs (`:pull_request`) and `main` drift checks (`:ref:refs/heads/main`) | Strictly read-only, never trusted by forks, excludes paid `ce:GetCostAndUsage`; `apply` stays manual via AWS SSO |
-| **Remote State & Locking** | Terraform 1.10+ native S3 lockfiles (`use_lockfile = true`, `encrypt = true`) — no DynamoDB table required | `prevent_destroy = true`, 90d version history, automated `.tflock` expired delete-marker cleanup |
+| **Remote State & Locking** | Terraform 1.10+ native S3 lockfiles (`use_lockfile = true`, `encrypt = true`), no DynamoDB table required | `prevent_destroy = true`, 90d version history, automated `.tflock` expired delete-marker cleanup |
 | **CI Policy Gates** | `terraform fmt -check`, `terraform validate` (`-lockfile=readonly`), Trivy IaC config scan (`HIGH,CRITICAL`) pinned by commit SHA | `budget_alert_email` marked `sensitive = true`; 12-digit AWS account IDs redacted in PR plan comments |
 | **FinOps Guardrails** | AWS Budgets (`$1.00`, 50%/100% actual & 100% forecasted, `include_credit = false`), Cost Anomaly Detection (`$1.00` daily), Cost Allocation Tags, Cost Optimization Hub | CloudFront Flat-Rate **FREE** Plan hard `$0` overage cap |
 
@@ -62,7 +62,7 @@ flowchart LR
 
 | Component | Monthly Cost | Notes |
 | --- | --- | --- |
-| **Amazon CloudFront** | **`$0.00`** | Flat-Rate **FREE** Plan (`100 GB` transfer + `1M` reqs/mo, **no overage fees**, includes AWS WAFv2 + DDoS + `5 GB` S3 storage credits, `PriceClass_All`) — or fallback to Always Free PAYG (`1 TB` + `10M` reqs/mo, `PriceClass_100`) |
+| **Amazon CloudFront** | **`$0.00`** | Flat-Rate **FREE** Plan (`100 GB` transfer + `1M` reqs/mo, **no overage fees**, includes AWS WAFv2 + DDoS + `5 GB` S3 storage credits, `PriceClass_All`), or fallback to Always Free PAYG (`1 TB` + `10M` reqs/mo, `PriceClass_100`) |
 | **Amazon S3 (site + state)** | **`$0.00`** | `~766 KiB` total (covered by `5 GB` S3 storage credits); on legacy accounts past the 12-month S3 Free Tier, steady-state S3 API requests cost `~$0.0004/mo` (rounds to **`$0.00`** on invoices) |
 | **AWS Certificate Manager** | **`$0.00`** | Public TLS certificates for CloudFront are always free |
 | **DNS (Cloudflare *or* Route 53)** | **`$0.00`** | Cloudflare Free DNS is `$0/mo`; Route 53 hosted zone is bundled at `$0/mo` when attached to the CloudFront Flat-Rate FREE Plan |
@@ -164,7 +164,7 @@ Configure these entries under **Settings → Secrets and variables → Actions**
 Optional variables for `terraform-plan.yml` (defaults match `jurczak.live`): `TF_DOMAIN_NAME`, `TF_DNS_PROVIDER`, `TF_ENABLE_CLOUDFRONT_FREE_PLAN`.
 
 > [!NOTE]
-> **Why `terraform apply` is not in CI**: Keeping `terraform apply` local via AWS SSO ensures GitHub Actions never holds write permissions over IAM, S3 bucket policies, CloudFront, WAF, or Budgets — while same-repo PRs still get automated `fmt`, `validate`, Trivy IaC scans, sanitized `terraform plan -lock=false` comments, and weekly Monday drift checks.
+> **Why `terraform apply` is not in CI**: Keeping `terraform apply` local via AWS SSO ensures GitHub Actions never holds write permissions over IAM, S3 bucket policies, CloudFront, WAF, or Budgets, while same-repo PRs still get automated `fmt`, `validate`, Trivy IaC scans, sanitized `terraform plan -lock=false` comments, and weekly Monday drift checks.
 
 ## Operations & Recovery
 
@@ -202,6 +202,6 @@ terraform plan -lock=false
 For an intentional `terraform destroy`:
 1. Temporarily set `prevent_destroy = false` (or remove the `lifecycle` block) on the guarded resources.
 2. Empty all object versions and delete markers from the S3 site bucket first.
-3. Run `terraform destroy` — Terraform cancels `aws_pricingplanmanager_subscription` first (free-tier subscriptions cancel immediately) before deleting CloudFront, WAF, and any optional Route 53 zone.
+3. Run `terraform destroy`. Terraform cancels `aws_pricingplanmanager_subscription` first (free-tier subscriptions cancel immediately) before deleting CloudFront, WAF, and any optional Route 53 zone.
 
 </details>

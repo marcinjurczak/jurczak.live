@@ -22,7 +22,7 @@ Minimal, dark-mode TUI static site built as a single zero-bundler HTML file and 
 
 | Layer | Design |
 | --- | --- |
-| **Frontend** | Single-file [`index.html`](./index.html) + custom SVG [`favicon.svg`](./favicon.svg) — zero build step, Tailwind CSS, HTMX 2.0.4 partial swaps, client-side XHR shim, JetBrains Mono |
+| **Frontend** | Single-file [`index.html`](./index.html) + custom SVG [`favicon.svg`](./favicon.svg): zero build step, Tailwind CSS, HTMX 2.0.4 partial swaps, client-side XHR shim, JetBrains Mono |
 | **Navigation** | Keyboard-first TUI layout with Vim bindings, scroll-synced active section borders, and a `/` Quick Jump command palette |
 | **AWS Edge & Origin** | Private S3 origin (OAC SigV4, Block Public Access, SSE-S3, SSE-C blocked) behind CloudFront Flat-Rate **FREE** Plan + AWS WAFv2 + `Managed-SecurityHeadersPolicy` + `<meta>` CSP |
 | **Keyless CI/CD** | Split IAM OIDC roles: ultra-scoped deploy role (`production` environment, `s3:PutObject` on 2 keys + CloudFront invalidation) + strictly read-only PR `terraform plan` & weekly drift check role |
