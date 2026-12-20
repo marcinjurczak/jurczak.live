@@ -56,6 +56,7 @@ resource "aws_cloudfront_distribution" "portfolio" {
   enabled             = true
   is_ipv6_enabled     = true
   http_version        = "http2and3"
+  price_class         = var.enable_cloudfront_free_plan ? "PriceClass_All" : var.cloudfront_price_class
   default_root_object = "index.html"
   comment             = "Static portfolio site (${var.project_name})"
   aliases             = local.domain_aliases
@@ -83,14 +84,14 @@ resource "aws_cloudfront_distribution" "portfolio" {
     error_code            = 403
     response_code         = 404
     response_page_path    = "/index.html"
-    error_caching_min_ttl = 60
+    error_caching_min_ttl = 86400
   }
 
   custom_error_response {
     error_code            = 404
     response_code         = 404
     response_page_path    = "/index.html"
-    error_caching_min_ttl = 60
+    error_caching_min_ttl = 86400
   }
 
   restrictions {
@@ -104,6 +105,10 @@ resource "aws_cloudfront_distribution" "portfolio" {
     acm_certificate_arn            = local.has_custom_domain ? aws_acm_certificate_validation.portfolio[0].certificate_arn : null
     ssl_support_method             = local.has_custom_domain ? "sni-only" : null
     minimum_protocol_version       = local.has_custom_domain ? "TLSv1.2_2021" : "TLSv1"
+  }
+
+  lifecycle {
+    prevent_destroy = true
   }
 }
 

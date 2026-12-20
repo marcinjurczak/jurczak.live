@@ -23,6 +23,7 @@ include_www  = false
 # Note: Requires a standard paid-plan AWS account (not the 6-month Free Account Plan).
 # Set to false to fall back to Pay-As-You-Go Always Free (1 TB transfer + 10M reqs/mo).
 enable_cloudfront_free_plan = true
+cloudfront_price_class      = "PriceClass_100" # Used only when enable_cloudfront_free_plan = false (NA/EU/Israel edge POPs)
 
 # GitHub Actions OIDC deploy permissions
 github_repository           = "marcinjurczak/jurczak.live"
@@ -33,5 +34,6 @@ github_repository_id        = ""           # Optional: numeric GitHub repo ID if
 create_github_oidc_provider = true         # Set to false if token.actions.githubusercontent.com already exists in IAM
 
 # Free AWS Budgets $1.00 cost guardrail (leave empty to skip)
-budget_alert_email = "you@example.com"
-budget_limit_usd   = "1"
+budget_alert_email    = "you@example.com"
+budget_limit_usd      = "1"
+anomaly_threshold_usd = "1"

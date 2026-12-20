@@ -24,6 +24,11 @@ variable "domain_name" {
   description = "Optional custom apex domain (e.g. marcinjurczak.dev). Leave empty to serve on the free *.cloudfront.net URL."
   type        = string
   default     = ""
+
+  validation {
+    condition     = var.domain_name == "" || can(regex("^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$", var.domain_name))
+    error_message = "domain_name must be empty or a valid lowercase FQDN without scheme or trailing slash (e.g. jurczak.live)."
+  }
 }
 
 variable "include_www" {
@@ -58,6 +63,17 @@ variable "enable_cloudfront_free_plan" {
   description = "Subscribe the distribution + WAF (+ optional Route 53 zone) to the CloudFront Flat-Rate FREE plan ($0/month, no overage fees, includes WAF + 5 GB S3 storage credits). Requires a standard paid-plan AWS account."
   type        = bool
   default     = true
+}
+
+variable "cloudfront_price_class" {
+  description = "CloudFront edge price class used when enable_cloudfront_free_plan = false (PAYG mode). Ignored when Flat-Rate FREE Plan is enabled (AWS requires PriceClass_All)."
+  type        = string
+  default     = "PriceClass_100"
+
+  validation {
+    condition     = contains(["PriceClass_100", "PriceClass_200", "PriceClass_All"], var.cloudfront_price_class)
+    error_message = "cloudfront_price_class must be one of: PriceClass_100, PriceClass_200, PriceClass_All."
+  }
 }
 
 variable "github_repository" {
@@ -143,6 +159,17 @@ variable "budget_limit_usd" {
   }
 }
 
+variable "anomaly_threshold_usd" {
+  description = "Absolute USD daily impact threshold for AWS Cost Anomaly Detection alerts."
+  type        = string
+  default     = "1"
+
+  validation {
+    condition     = can(regex("^[0-9]+(\\.[0-9]{1,2})?$", var.anomaly_threshold_usd)) && tonumber(var.anomaly_threshold_usd) > 0
+    error_message = "anomaly_threshold_usd must be a positive numeric USD amount (e.g. '1' or '2')."
+  }
+}
+
 check "dns_and_domain_alignment" {
   assert {
     condition     = (var.domain_name == "" && var.dns_provider == "none") || (var.domain_name != "" && var.dns_provider != "none")
@@ -161,5 +188,12 @@ check "existing_route53_zone_alignment" {
   assert {
     condition     = var.existing_route53_zone_id == "" || var.dns_provider == "route53"
     error_message = "existing_route53_zone_id can only be set when dns_provider = 'route53'."
+  }
+}
+
+check "github_oidc_id_pairing" {
+  assert {
+    condition     = (var.github_repository_owner_id == "") == (var.github_repository_id == "")
+    error_message = "Set both github_repository_owner_id and github_repository_id together, or leave both empty; setting only one silently falls back to mutable owner/repo OIDC matching."
   }
 }

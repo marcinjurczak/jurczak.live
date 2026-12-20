@@ -54,11 +54,11 @@ jobs:
         run: |
           aws s3 cp index.html "s3://${S3_BUCKET_NAME}/index.html" \
             --content-type "text/html; charset=utf-8" \
-            --cache-control "public, max-age=300, s-maxage=86400, must-revalidate"
+            --cache-control "public, max-age=300, s-maxage=31536000, must-revalidate"
 
           aws s3 cp favicon.svg "s3://${S3_BUCKET_NAME}/favicon.svg" \
             --content-type "image/svg+xml" \
-            --cache-control "public, max-age=604800"
+            --cache-control "public, max-age=604800, s-maxage=31536000"
         env:
           S3_BUCKET_NAME: ${{ secrets.S3_BUCKET_NAME }}
 
