@@ -20,7 +20,7 @@ flowchart LR
 
 - **Private S3 origin**: Block Public Access enabled, `BucketOwnerEnforced` (ACLs disabled), SSE-S3 (`AES256`) with SSE-C uploads blocked (`blocked_encryption_types = ["SSE-C"]`), versioning + lifecycle expiration (including expired delete-marker cleanup), HTTPS-only bucket policy (`DenyInsecureTransport`).
 - **CloudFront OAC**: Modern Origin Access Control (`sigv4`, always sign) scoped with both `AWS:SourceArn` and `AWS:SourceAccount` in the S3 bucket policy.
-- **Edge protection**: AWS WAFv2 (`AWSManagedRulesCommonRuleSet`, `AWSManagedRulesAmazonIpReputationList`, and a 1,000 req/5-min IP rate limit) + strict browser security headers (HSTS, CSP, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`).
+- **Edge protection**: AWS WAFv2 (`AWSManagedRulesCommonRuleSet`, `AWSManagedRulesAmazonIpReputationList`, and a 1,000 req/5-min IP rate limit) + AWS `Managed-SecurityHeadersPolicy` (HSTS, `X-Frame-Options: SAMEORIGIN`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `X-XSS-Protection`) paired with a `<meta http-equiv="Content-Security-Policy">` tag in `index.html`.
 - **Keyless CI/CD**: GitHub Actions authenticates to AWS via IAM OIDC (`sts:AssumeRoleWithWebIdentity`) restricted strictly to the `production` GitHub environment (`repo:marcinjurczak@<owner_id>/jurczak.live@<repo_id>:environment:production`, branch policy locked to `main`).
 - **Remote state with native S3 locking**: Uses Terraform 1.10+ `use_lockfile = true` on a dedicated encrypted/versioned S3 bucket (no DynamoDB table required).
 - **Cost guardrails**: Free AWS Budgets email alert at 50% actual ($0.50), 100% actual ($1.00), and 100% forecasted ($1.00) with `include_credit = false`, plus free AWS Cost Anomaly Detection (`$1.00` daily threshold) and active Cost Allocation Tags.
@@ -29,15 +29,15 @@ flowchart LR
 
 | Component | Monthly Cost | Notes |
 | --- | --- | --- |
-| Amazon CloudFront | **$0.00** | Always Free PAYG tier (1 TB transfer + 10M requests/mo, `PriceClass_100`) — or optional Flat-Rate **FREE** Plan (100 GB + 1M reqs/mo, no overage fees, includes WAF + DDoS + 5 GB S3 storage credits when eligible) |
-| Amazon S3 (site + state buckets) | **$0.00** | ~766 KiB total; on legacy accounts past the 12-month S3 Free Tier, steady-state S3 API requests cost `~$0.0004/mo` (rounds to **$0.00** on invoices) |
+| Amazon CloudFront | **$0.00** | Flat-Rate **FREE** Plan (100 GB transfer + 1M reqs/mo, **no overage fees**, includes AWS WAFv2 + DDoS protection + 5 GB S3 storage credits, `PriceClass_All`) — or fallback to Always Free PAYG (`1 TB` + `10M` reqs/mo, `PriceClass_100`) |
+| Amazon S3 (site + state buckets) | **$0.00** | ~766 KiB total (covered by 5 GB S3 storage credits); on legacy accounts past the 12-month S3 Free Tier, steady-state S3 API requests cost `~$0.0004/mo` (rounds to **$0.00** on invoices) |
 | AWS Certificate Manager (ACM) | **$0.00** | Public TLS certificates for CloudFront are always free |
-| DNS (Cloudflare *or* Route 53) | **$0.00** | Cloudflare Free DNS is **$0/mo**; Route 53 hosted zone is bundled at **$0/mo** only when attached to an eligible CloudFront Flat-Rate FREE Plan |
+| DNS (Cloudflare *or* Route 53) | **$0.00** | Cloudflare Free DNS is **$0/mo**; Route 53 hosted zone is bundled at **$0/mo** when attached to the CloudFront Flat-Rate FREE Plan |
 | CloudFront invalidations | **$0.00** | First 1,000 invalidation paths/mo are free (`/*` = 1 path per deploy) |
 | AWS Budgets & Cost Anomaly Detection | **$0.00** | Monitoring-only budgets (no actions) and Cost Anomaly Detection are unlimited and free (first 2 action-enabled budgets are also free) |
 
-> **Important billing notes**:
-> - **CloudFront Flat-Rate FREE Plan eligibility**: Set `enable_cloudfront_free_plan = true` only on accounts/distributions eligible for Pricing Plan Manager's Flat-Rate FREE tier. If AWS rejects the subscription with `ValidationException`, keep `enable_cloudfront_free_plan = false` so standalone PAYG WAF (`$8.00/mo`) is not left active, and use `cloudfront_price_class = "PriceClass_100"` on CloudFront's Always Free PAYG tier (1 TB transfer + 10M requests/mo) with external Cloudflare DNS (`dns_provider = "external"`).
+> **Important billing & tier notes**:
+> - **CloudFront Flat-Rate FREE Plan requirements**: Requires a valid payment method on a standard paid-plan AWS account and uses AWS `Managed-SecurityHeadersPolicy` (custom response headers policies are not supported on the Flat-Rate FREE tier; Terraform automatically switches to `Managed-SecurityHeadersPolicy` when `enable_cloudfront_free_plan = true` and reserves the custom policy for PAYG mode). If your account already used its 3 Free Flat-Rate Plans, set `enable_cloudfront_free_plan = false` with `cloudfront_price_class = "PriceClass_100"` and external Cloudflare DNS (`dns_provider = "external"`).
 > - **Avoid programmatic Cost Explorer API calls**: `aws ce get-cost-and-usage` and `aws ce get-cost-forecast` cost **$0.01 per request**. Use the free AWS Billing web console, `aws budgets describe-budgets`, or `aws freetier get-free-tier-usage` instead.
 
 ## Prerequisites
