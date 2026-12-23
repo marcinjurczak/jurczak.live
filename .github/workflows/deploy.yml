@@ -6,6 +6,7 @@ on:
     paths:
       - "index.html"
       - "favicon.svg"
+      - "blog/**"
       - ".github/workflows/deploy.yml"
   workflow_dispatch:
 
@@ -59,6 +60,13 @@ jobs:
           aws s3 cp favicon.svg "s3://${S3_BUCKET_NAME}/favicon.svg" \
             --content-type "image/svg+xml" \
             --cache-control "public, max-age=604800, s-maxage=31536000"
+
+          for file in blog/*.html; do
+            [ -f "$file" ] || continue
+            aws s3 cp "$file" "s3://${S3_BUCKET_NAME}/${file}" \
+              --content-type "text/html; charset=utf-8" \
+              --cache-control "public, max-age=300, s-maxage=31536000, must-revalidate"
+          done
         env:
           S3_BUCKET_NAME: ${{ secrets.S3_BUCKET_NAME }}
 

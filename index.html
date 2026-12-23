@@ -153,11 +153,20 @@
           <span class="nav-label">projects</span>
         </a>
         <a
+          href="#writing"
+          data-nav-target="writing"
+          class="nav-item group flex items-center gap-3 text-muted hover:text-ink transition-colors duration-150"
+        >
+          <span class="nav-idx text-subtle group-hover:text-muted text-xs">04</span>
+          <span class="text-subtle">/</span>
+          <span class="nav-label">writing</span>
+        </a>
+        <a
           href="#stack"
           data-nav-target="stack"
           class="nav-item group flex items-center gap-3 text-muted hover:text-ink transition-colors duration-150"
         >
-          <span class="nav-idx text-subtle group-hover:text-muted text-xs">04</span>
+          <span class="nav-idx text-subtle group-hover:text-muted text-xs">05</span>
           <span class="text-subtle">/</span>
           <span class="nav-label">stack</span>
         </a>
@@ -166,7 +175,7 @@
           data-nav-target="contact"
           class="nav-item group flex items-center gap-3 text-muted hover:text-ink transition-colors duration-150"
         >
-          <span class="nav-idx text-subtle group-hover:text-muted text-xs">05</span>
+          <span class="nav-idx text-subtle group-hover:text-muted text-xs">06</span>
           <span class="text-subtle">/</span>
           <span class="nav-label">contact</span>
         </a>
@@ -179,7 +188,7 @@
           <span>navigate</span>
         </div>
         <div class="flex items-center justify-between">
-          <span><kbd class="text-muted">1</kbd>–<kbd class="text-muted">5</kbd></span>
+          <span><kbd class="text-muted">1</kbd>–<kbd class="text-muted">6</kbd></span>
           <span>jump</span>
         </div>
         <button
@@ -354,6 +363,12 @@
             >
               [github ↗]
             </a>
+            <a
+              href="blog/homelab.html"
+              class="text-cyan hover:text-ink transition-colors"
+            >
+              [read post →]
+            </a>
             <button
               type="button"
               id="homelab-inspect-btn"
@@ -515,10 +530,57 @@
         </article>
       </section>
 
-      <!-- 04: STACK -->
+      <!-- 04: WRITING -->
+      <section
+        id="writing"
+        data-section-index="3"
+        class="tui-box relative border border-hairline rounded-[2px] px-6 py-7 md:px-8 md:py-8 scroll-mt-24"
+      >
+        <span class="tui-legend absolute -top-2.5 left-4 bg-bg px-2 text-xs text-muted tracking-wide transition-colors">
+          writing
+        </span>
+
+        <article class="space-y-2.5">
+          <div class="flex flex-wrap items-baseline justify-between gap-2">
+            <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <h2 class="text-base font-semibold text-ink">
+                <a href="blog/homelab.html" class="hover:text-cyan transition-colors">
+                  Running Production Patterns at Home: A Bare-Metal GitOps Homelab
+                </a>
+              </h2>
+            </div>
+            <span class="text-xs text-subtle">Dec 2026</span>
+          </div>
+
+          <div class="flex flex-wrap gap-1.5 text-xs">
+            <span class="text-cyan">[k3s]</span>
+            <span class="text-lavender">[fluxcd]</span>
+            <span class="text-cyan">[gitops]</span>
+            <span class="text-lavender">[sre]</span>
+          </div>
+
+          <p class="text-sm leading-relaxed text-muted">
+            Architecture, motivation, and operational tradeoffs behind a 7-node multi-arch k3s
+            cluster - covering the multi-wave FluxCD DAG, 8 CloudNativePG clusters on Longhorn
+            NVMe, zero-port-forwarding access via Tailscale, CI validation, and 03:00 runbooks.
+          </p>
+
+          <div class="flex flex-wrap items-center gap-4 pt-1 text-xs">
+            <a
+              href="blog/homelab.html"
+              class="text-cyan hover:text-ink transition-colors"
+            >
+              [read post →]
+            </a>
+            <span class="text-subtle">~7 min read</span>
+          </div>
+        </article>
+      </section>
+
+      <!-- 05: STACK -->
       <section
         id="stack"
-        data-section-index="3"
+        data-section-index="4"
         class="tui-box relative border border-hairline rounded-[2px] px-6 py-7 md:px-8 md:py-8 scroll-mt-24"
       >
         <span class="tui-legend absolute -top-2.5 left-4 bg-bg px-2 text-xs text-muted tracking-wide transition-colors">
@@ -695,10 +757,10 @@
         </div>
       </section>
 
-      <!-- 05: LINKS / CONTACT -->
+      <!-- 06: LINKS / CONTACT -->
       <section
         id="contact"
-        data-section-index="4"
+        data-section-index="5"
         class="tui-box relative border border-hairline rounded-[2px] px-6 py-6 md:px-8 md:py-7 scroll-mt-24"
       >
         <span class="tui-legend absolute -top-2.5 left-4 bg-bg px-2 text-xs text-muted tracking-wide transition-colors">
@@ -1198,8 +1260,14 @@
         { label: 'Jump to Overview', hint: '01', action: () => setActiveSection(0, true) },
         { label: 'Jump to Experience', hint: '02', action: () => setActiveSection(1, true) },
         { label: 'Jump to Projects', hint: '03', action: () => setActiveSection(2, true) },
-        { label: 'Jump to Stack', hint: '04', action: () => setActiveSection(3, true) },
-        { label: 'Jump to Contact / Links', hint: '05', action: () => setActiveSection(4, true) },
+        { label: 'Jump to Writing', hint: '04', action: () => setActiveSection(3, true) },
+        { label: 'Jump to Stack', hint: '05', action: () => setActiveSection(4, true) },
+        { label: 'Jump to Contact / Links', hint: '06', action: () => setActiveSection(5, true) },
+        {
+          label: 'Read: Bare-Metal GitOps Homelab',
+          hint: 'blog',
+          action: () => { window.location.href = 'blog/homelab.html'; },
+        },
         {
           label: 'Open CV (PDF)',
           hint: '↗',
@@ -1292,7 +1360,7 @@
       ];
 
       function triggerStackFilter(cat) {
-        setActiveSection(3, true);
+        setActiveSection(4, true);
         const btn = document.querySelector(`.stack-filter[data-cat="${cat}"]`);
         if (btn) btn.click();
       }
@@ -1425,7 +1493,7 @@
         } else if (e.key === 'k') {
           e.preventDefault();
           setActiveSection(Math.max(activeIndex - 1, 0), true);
-        } else if (e.key >= '1' && e.key <= '5') {
+        } else if (e.key >= '1' && e.key <= '6') {
           e.preventDefault();
           setActiveSection(Number(e.key) - 1, true);
         }

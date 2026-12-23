@@ -22,10 +22,10 @@ Minimal, dark-mode TUI static site built as a single zero-bundler HTML file and 
 
 | Layer | Design |
 | --- | --- |
-| **Frontend** | Single-file [`index.html`](./index.html) + custom SVG [`favicon.svg`](./favicon.svg): zero build step, Tailwind CSS, HTMX 2.0.4 partial swaps, client-side XHR shim, JetBrains Mono |
+| **Frontend** | Zero-build static HTML ([`index.html`](./index.html) + [`blog/`](./blog/)) + custom SVG [`favicon.svg`](./favicon.svg): Tailwind CSS, HTMX 2.0.4 partial swaps, client-side XHR shim, JetBrains Mono |
 | **Navigation** | Keyboard-first TUI layout with Vim bindings, scroll-synced active section borders, and a `/` Quick Jump command palette |
 | **AWS Edge & Origin** | Private S3 origin (OAC SigV4, Block Public Access, SSE-S3, SSE-C blocked) behind CloudFront Flat-Rate **FREE** Plan + AWS WAFv2 + `Managed-SecurityHeadersPolicy` + `<meta>` CSP |
-| **Keyless CI/CD** | Split IAM OIDC roles: ultra-scoped deploy role (`production` environment, `s3:PutObject` on 2 keys + CloudFront invalidation) + strictly read-only PR `terraform plan` & weekly drift check role |
+| **Keyless CI/CD** | Split IAM OIDC roles: ultra-scoped deploy role (`production` environment, `s3:PutObject` on `index.html`, `favicon.svg`, `blog/*` + CloudFront invalidation) + strictly read-only PR `terraform plan` & weekly drift check role |
 | **FinOps Guardrails** | `$0.00/month` flat-rate no-overage CloudFront cap, `$1.00` AWS Budgets (`include_credit = false`), `$1.00` daily Cost Anomaly Detection, active Cost Allocation Tags, and Cost Optimization Hub |
 
 ## Architecture
@@ -37,7 +37,7 @@ flowchart LR
   WAF --> CF["Amazon CloudFront<br/>Flat-Rate FREE Plan · Managed Security Headers"]
   CF -- "SigV4 via OAC" --> S3["Private S3 Origin<br/>SSE-S3 · SSE-C Blocked · Versioned"]
 
-  GHA["GitHub Actions (OIDC)"] -- "environment:production" --> DeployRole["Deploy Role<br/>PutObject (2 keys) + Invalidation"]
+  GHA["GitHub Actions (OIDC)"] -- "environment:production" --> DeployRole["Deploy Role<br/>PutObject (site + blog/*) + Invalidation"]
   DeployRole --> S3
   DeployRole --> CF
 
@@ -53,7 +53,7 @@ flowchart LR
 | Key | Action |
 | --- | --- |
 | <kbd>j</kbd> / <kbd>k</kbd> | Move to the next / previous section |
-| <kbd>1</kbd> – <kbd>5</kbd> | Jump directly to sections `01`–`05` |
+| <kbd>1</kbd> – <kbd>6</kbd> | Jump directly to sections `01`–`06` |
 | <kbd>/</kbd> | Open **Quick Jump** command palette (<kbd>↑</kbd>/<kbd>↓</kbd> or <kbd>Ctrl</kbd>+<kbd>j</kbd>/<kbd>k</kbd>, <kbd>Enter</kbd>, <kbd>Esc</kbd>) |
 
 <details>
@@ -70,7 +70,7 @@ flowchart LR
 
 | Workflow | Trigger | Purpose |
 | --- | --- | --- |
-| [`deploy.yml`](./.github/workflows/deploy.yml) | Push to `main` (`index.html`, `favicon.svg`) / manual | Uploads static assets to S3 (`s-maxage=31536000`) and invalidates CloudFront (`/*`) via keyless OIDC |
+| [`deploy.yml`](./.github/workflows/deploy.yml) | Push to `main` (`index.html`, `favicon.svg`, `blog/**`) / manual | Uploads static assets to S3 (`s-maxage=31536000`) and invalidates CloudFront (`/*`) via keyless OIDC |
 | [`terraform-validate.yml`](./.github/workflows/terraform-validate.yml) | PR / push (`infra/**`) | Runs `terraform fmt -check`, `terraform validate` (`-lockfile=readonly`), and Trivy IaC scan (`HIGH,CRITICAL`) |
 | [`terraform-plan.yml`](./.github/workflows/terraform-plan.yml) | Same-repo PR (`infra/**`), Mondays `08:00 UTC`, manual | Runs read-only `terraform plan -lock=false` (sanitized PR comments + drift alerts); `apply` stays manual via AWS SSO |
 
@@ -80,6 +80,8 @@ flowchart LR
 .
 ├── index.html                        # Standalone TUI static site (Tailwind CDN, HTMX, inline XHR shim, <meta> CSP)
 ├── favicon.svg                       # Custom terminal SVG favicon
+├── blog/                             # Standalone TUI technical blog posts
+│   └── homelab.html                  # Bare-metal GitOps homelab architecture post
 ├── .github/workflows/
 │   ├── deploy.yml                    # Keyless OIDC static deploy to S3 + CloudFront invalidation
 │   ├── terraform-validate.yml        # Terraform fmt, validate, and Trivy IaC security scan
