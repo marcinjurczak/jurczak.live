@@ -1,0 +1,934 @@
+<!DOCTYPE html>
+<html lang="en" class="dark scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'"
+  />
+  <title>Running Production Patterns at Home - Marcin Jurczak</title>
+  <meta
+    name="description"
+    content="Architecture, design decisions, and lessons from running a 7-node multi-architecture bare-metal k3s homelab with FluxCD GitOps, CloudNativePG, Longhorn, and full observability."
+  />
+
+  <!-- Terminal SVG Favicon -->
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg" />
+
+  <!-- JetBrains Mono from Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
+          },
+          colors: {
+            bg: '#121316',
+            surface: '#181a1f',
+            ink: '#e6e8ec',
+            muted: '#7d8590',
+            subtle: '#555b66',
+            hairline: '#262932',
+            'hairline-active': '#4b5263',
+            cyan: '#7dcfff',
+            lavender: '#b4a7f5',
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    /* Base typography & scrollbar restraint */
+    html, body {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+      background-color: #121316;
+      color: #e6e8ec;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    /* Subtle active section border highlight */
+    .tui-box {
+      transition: border-color 180ms ease;
+    }
+    .tui-box.is-focused {
+      border-color: #4b5263;
+    }
+    .tui-box.is-focused .tui-legend {
+      color: #7dcfff;
+    }
+
+    /* Inline code chips */
+    code.inline {
+      background-color: #181a1f;
+      border: 1px solid #262932;
+      border-radius: 2px;
+      padding: 0.08rem 0.35rem;
+      font-size: 0.82em;
+      color: #e6e8ec;
+    }
+
+    /* Custom minimal scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #121316;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #262932;
+      border-radius: 2px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #4b5263;
+    }
+  </style>
+</head>
+<body class="bg-bg text-ink min-h-screen selection:bg-cyan/20 selection:text-cyan">
+
+  <!-- Main Centered Asymmetric Two-Column Container -->
+  <div class="max-w-5xl mx-auto px-6 py-14 md:py-24 flex flex-col md:flex-row gap-12 md:gap-16">
+
+    <!-- LEFT COLUMN: Back Link, Post Meta, Sticky Section TOC, Key Hints -->
+    <aside class="w-full md:w-64 md:sticky md:top-24 self-start shrink-0">
+      <header>
+        <a
+          href="/"
+          class="inline-flex items-center gap-2 text-xs text-muted hover:text-cyan transition-colors"
+        >
+          <span>[← jurczak.live]</span>
+        </a>
+        <p class="mt-5 text-base font-bold tracking-tight text-ink">
+          Marcin Jurczak
+        </p>
+        <p class="mt-1 text-xs text-muted">
+          Site Reliability Engineer
+        </p>
+        <p class="mt-3 text-xs text-subtle">
+          Dec 2026 · ~7 min read
+        </p>
+      </header>
+
+      <!-- Vertical Table of Contents -->
+      <nav aria-label="Article sections" class="mt-10 space-y-2.5 text-sm">
+        <a
+          href="#motivation"
+          data-nav-target="motivation"
+          class="nav-item group flex items-center gap-3 text-ink transition-colors duration-150"
+        >
+          <span class="nav-idx text-cyan text-xs">01</span>
+          <span class="text-subtle">/</span>
+          <span class="nav-label">motivation</span>
+        </a>
+        <a
+          href="#hardware"
+          data-nav-target="hardware"
+          class="nav-item group flex items-center gap-3 text-muted hover:text-ink transition-colors duration-150"
+        >
+          <span class="nav-idx text-subtle group-hover:text-muted text-xs">02</span>
+          <span class="text-subtle">/</span>
+          <span class="nav-label">hardware</span>
+        </a>
+        <a
+          href="#gitops"
+          data-nav-target="gitops"
+          class="nav-item group flex items-center gap-3 text-muted hover:text-ink transition-colors duration-150"
+        >
+          <span class="nav-idx text-subtle group-hover:text-muted text-xs">03</span>
+          <span class="text-subtle">/</span>
+          <span class="nav-label">gitops</span>
+        </a>
+        <a
+          href="#network-data"
+          data-nav-target="network-data"
+          class="nav-item group flex items-center gap-3 text-muted hover:text-ink transition-colors duration-150"
+        >
+          <span class="nav-idx text-subtle group-hover:text-muted text-xs">04</span>
+          <span class="text-subtle">/</span>
+          <span class="nav-label">network &amp; data</span>
+        </a>
+        <a
+          href="#security-ops"
+          data-nav-target="security-ops"
+          class="nav-item group flex items-center gap-3 text-muted hover:text-ink transition-colors duration-150"
+        >
+          <span class="nav-idx text-subtle group-hover:text-muted text-xs">05</span>
+          <span class="text-subtle">/</span>
+          <span class="nav-label">security &amp; ops</span>
+        </a>
+        <a
+          href="#benefits"
+          data-nav-target="benefits"
+          class="nav-item group flex items-center gap-3 text-muted hover:text-ink transition-colors duration-150"
+        >
+          <span class="nav-idx text-subtle group-hover:text-muted text-xs">06</span>
+          <span class="text-subtle">/</span>
+          <span class="nav-label">benefits</span>
+        </a>
+      </nav>
+
+      <!-- Whisper-Quiet Keyboard Hints -->
+      <div class="mt-12 pt-6 border-t border-hairline/60 hidden md:block text-xs text-subtle space-y-1.5">
+        <div class="flex items-center justify-between">
+          <span><kbd class="text-muted">j</kbd> / <kbd class="text-muted">k</kbd></span>
+          <span>navigate</span>
+        </div>
+        <div class="flex items-center justify-between">
+          <span><kbd class="text-muted">1</kbd>–<kbd class="text-muted">6</kbd></span>
+          <span>jump</span>
+        </div>
+        <div class="flex items-center justify-between">
+          <span><kbd class="text-muted">g</kbd></span>
+          <span>back home</span>
+        </div>
+        <button
+          type="button"
+          onclick="openQuickJump()"
+          class="w-full flex items-center justify-between text-left hover:text-ink transition-colors cursor-pointer pt-0.5"
+        >
+          <span><kbd class="text-muted">/</kbd></span>
+          <span>quick menu</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- RIGHT COLUMN: Article Header & Focused TUI Sections -->
+    <main class="flex-1 min-w-0 space-y-10">
+
+      <!-- ARTICLE HEADER -->
+      <header class="border border-hairline rounded-[2px] px-6 py-7 md:px-8 md:py-8 bg-surface/40">
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <span class="text-cyan">[k3s]</span>
+          <span class="text-lavender">[fluxcd]</span>
+          <span class="text-cyan">[gitops]</span>
+          <span class="text-lavender">[sre]</span>
+          <span class="text-subtle ml-auto">2026-12-23</span>
+        </div>
+
+        <h1 class="mt-4 text-xl md:text-2xl font-bold tracking-tight text-ink leading-snug">
+          Running Production Patterns at Home: A Bare-Metal GitOps Homelab
+        </h1>
+
+        <p class="mt-3 text-sm leading-relaxed text-muted">
+          How I run a 7-node multi-architecture k3s cluster with FluxCD, 8 CloudNativePG
+          PostgreSQL clusters, replicated Longhorn NVMe storage, zero open router ports, and
+          production-style CI/CD and runbooks - and why the discipline is worth it.
+        </p>
+
+        <div class="mt-5 pt-4 border-t border-hairline flex flex-wrap items-center gap-x-5 gap-y-2 text-xs">
+          <a
+            href="https://github.com/marcinjurczak/homelab"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="text-ink hover:text-cyan transition-colors"
+          >
+            [github.com/marcinjurczak/homelab ↗]
+          </a>
+          <span class="text-subtle">28 cores · 64 GB RAM · 16 runbooks</span>
+        </div>
+      </header>
+
+      <!-- 01: MOTIVATION -->
+      <section
+        id="motivation"
+        data-section-index="0"
+        class="tui-box is-focused relative border border-hairline rounded-[2px] px-6 py-7 md:px-8 md:py-8 scroll-mt-24 space-y-4"
+      >
+        <span class="tui-legend absolute -top-2.5 left-4 bg-bg px-2 text-xs text-muted tracking-wide transition-colors">
+          01 / motivation
+        </span>
+
+        <p class="text-sm leading-relaxed text-ink/90">
+          Most homelabs start with a single Raspberry Pi running Docker Compose to host a media
+          server or an ad blocker. Mine started there too, but it quickly became something more
+          useful: a permanent, low-stakes environment to practice real Site Reliability Engineering
+          end-to-end.
+        </p>
+
+        <p class="text-sm leading-relaxed text-muted">
+          Tutorials rarely show you the hard parts of operating infrastructure. They skip CRD
+          ordering races during a cold bootstrap, what happens when a database schema migrates
+          forward and Helm tries to roll back, how to isolate self-hosted CI runners on a public
+          repository, or how to know your alerting pipeline died silently at 03:00. Running a real
+          cluster with real daily workloads forces you to confront all of those failure modes
+          without production blast radius or an hourly cloud bill.
+        </p>
+
+        <p class="text-sm leading-relaxed text-muted">
+          One rule governs the entire setup: <span class="text-ink">no ad-hoc <code class="inline">kubectl edit</code> fixes</span>.
+          Every operator, database, network policy, TLS certificate, dashboard, and alert rule
+          lives in Git, passes CI validation, and reconciles automatically via FluxCD.
+        </p>
+      </section>
+
+      <!-- 02: HARDWARE & TOPOLOGY -->
+      <section
+        id="hardware"
+        data-section-index="1"
+        class="tui-box relative border border-hairline rounded-[2px] px-6 py-7 md:px-8 md:py-8 scroll-mt-24 space-y-5"
+      >
+        <span class="tui-legend absolute -top-2.5 left-4 bg-bg px-2 text-xs text-muted tracking-wide transition-colors">
+          02 / hardware &amp; topology
+        </span>
+
+        <p class="text-sm leading-relaxed text-muted">
+          The cluster spans 7 bare-metal nodes across two CPU architectures (<code class="inline">x86_64</code>
+          and <code class="inline">arm64</code>), giving 28 cores and 64 GB of RAM total at low
+          idle power draw. Mixing architectures is intentional: it keeps container images, Helm
+          charts, and self-hosted CI runners honest about multi-arch support.
+        </p>
+
+        <div class="overflow-x-auto border border-hairline rounded-[2px]">
+          <table class="w-full text-left text-xs border-collapse">
+            <thead>
+              <tr class="border-b border-hairline bg-surface/70 text-cyan">
+                <th class="py-2.5 px-3 font-medium">Device</th>
+                <th class="py-2.5 px-3 font-medium">Specs</th>
+                <th class="py-2.5 px-3 font-medium">Cluster Role</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-hairline/70 text-muted">
+              <tr>
+                <td class="py-2.5 px-3 text-ink whitespace-nowrap">3× GMKtec NucBox G5</td>
+                <td class="py-2.5 px-3">4c x86_64, 12 GB RAM, 256 GB SATA SSD</td>
+                <td class="py-2.5 px-3">HA k3s control plane (embedded <code class="inline">etcd</code>), workers, Flux controllers, Intel Quick Sync GPU</td>
+              </tr>
+              <tr>
+                <td class="py-2.5 px-3 text-ink whitespace-nowrap">3× Raspberry Pi 5</td>
+                <td class="py-2.5 px-3">4c aarch64, 8 GB RAM, 256 GB NVMe (PoE)</td>
+                <td class="py-2.5 px-3">Workers + dedicated Longhorn replicated NVMe storage pool</td>
+              </tr>
+              <tr>
+                <td class="py-2.5 px-3 text-ink whitespace-nowrap">1× Raspberry Pi 4</td>
+                <td class="py-2.5 px-3">4c aarch64, 4 GB RAM, 32 GB SD (PoE)</td>
+                <td class="py-2.5 px-3">Lightweight stateless worker (excluded from stateful/DB workloads)</td>
+              </tr>
+              <tr>
+                <td class="py-2.5 px-3 text-ink whitespace-nowrap">Terramaster F4-424</td>
+                <td class="py-2.5 px-3">4× 4 TB WD Red, RAID-5</td>
+                <td class="py-2.5 px-3">Bulk NFS storage (<code class="inline">nfs-client</code>) for media and cluster files</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p class="text-sm leading-relaxed text-muted">
+          Node roles are enforced with explicit scheduling boundaries rather than leaving everything
+          to default placement. The three <code class="inline">minipc-*</code> nodes form the
+          3-member embedded <code class="inline">etcd</code> quorum behind a
+          <code class="inline">kube-vip</code> L2 API VIP (<code class="inline">192.168.0.222:6443</code>),
+          pin <code class="inline">flux-system</code> controllers with
+          <code class="inline">system-cluster-critical</code> priority, and expose Intel Quick Sync
+          (<code class="inline">gpu.intel.com/i915</code>) through
+          <code class="inline">intel-gpu-plugin</code> for unprivileged hardware video transcoding.
+          Longhorn block storage scheduling is enabled exclusively on
+          <code class="inline">rpi5-1..3</code> so replicated disk I/O never competes with
+          <code class="inline">etcd</code> WAL fsyncs on the control-plane SSDs or burns through
+          <code class="inline">rpi4-1</code>'s SD card.
+        </p>
+
+        <p class="text-sm leading-relaxed text-muted">
+          Below Kubernetes, Ansible manages the bare-metal Linux layer with
+          <code class="inline">serial: 1</code> playbooks for rolling OS upgrades,
+          <code class="inline">sysctl</code> tuning, SSH hardening, static networking, and k3s
+          <code class="inline">containerd</code> registry mirrors. In-cluster,
+          <code class="inline">system-upgrade-controller</code> rolls k3s versions one node at a
+          time while honoring PodDisruptionBudgets, and <code class="inline">kured</code>
+          coordinates kernel-update reboots.
+        </p>
+      </section>
+
+      <!-- 03: GITOPS ARCHITECTURE -->
+      <section
+        id="gitops"
+        data-section-index="2"
+        class="tui-box relative border border-hairline rounded-[2px] px-6 py-7 md:px-8 md:py-8 scroll-mt-24 space-y-5"
+      >
+        <span class="tui-legend absolute -top-2.5 left-4 bg-bg px-2 text-xs text-muted tracking-wide transition-colors">
+          03 / gitops architecture
+        </span>
+
+        <p class="text-sm leading-relaxed text-muted">
+          Flux Operator manages the cluster's <code class="inline">FluxInstance</code> (Flux v2.10,
+          with keyless Cosign verification on the <code class="inline">flux-operator</code> OCI
+          chart). An <code class="inline">ArtifactGenerator</code> splits the single monorepo into
+          separate <code class="inline">infrastructure</code> and <code class="inline">apps</code>
+          artifacts, and a GitHub webhook routed through a Cloudflare Tunnel triggers near-instant
+          reconciliation on push, leaving 30-minute polling only as a fallback.
+        </p>
+
+        <p class="text-sm leading-relaxed text-muted">
+          Rather than applying every manifest in one flat reconciliation pass, infrastructure is
+          organized into a parallel dependency DAG so operators and CRDs settle before any resource
+          consumes them:
+        </p>
+
+        <!-- TUI Reconciliation DAG Diagram -->
+        <div class="bg-surface/80 border border-hairline rounded-[2px] p-4 overflow-x-auto">
+          <pre class="text-[11px] sm:text-xs leading-relaxed text-ink/90"><code>bootstrap (cluster-vars)
+  └─▶ infra-sources (HelmRepository &amp; OCIRepository)
+        ├─▶ infra-network     (coredns, metallb, cert-manager, reflector, tailscale)
+        │     └─▶ infra-gateway       (MetalLB pools, wildcard TLS, blocky, traefik, cloudflared)
+        ├─▶ infra-storage     (cnpg, longhorn, snapshot-controller, nfs-provisioner)
+        │     ├─▶ infra-observability (prometheus, grafana, kromgo, loki, alloy, rustfs)
+        │     └─▶ infra-platform ◀─┐  (authentik, zot, arc-runners, pgadmin)
+        └─▶ infra-controllers ─────┘  (flux-system, arc-systems, intel-gpu-plugin, k6, kured)
+                                          │
+                                          ▼
+        infra-configs (zero HelmReleases: IngressRoutes, Monitors, Alerts, Dashboards)
+          └─▶ apps    (gatus, gotify, home-assistant, immich, mealie, media, n8n, vaultwarden)</code></pre>
+        </div>
+
+        <p class="text-sm leading-relaxed text-muted">
+          Separating <code class="inline">infra-configs</code> from operator waves removes circular
+          dependencies completely - a <code class="inline">ServiceMonitor</code> or
+          <code class="inline">IngressRoute</code> never races against
+          <code class="inline">kube-prometheus-stack</code> or <code class="inline">traefik</code>
+          installing its CRDs, and <code class="inline">scripts/validate.sh</code> enforces these
+          folder boundaries in CI.
+        </p>
+
+        <p class="text-sm leading-relaxed text-muted">
+          A shared Kustomization patch standardizes every <code class="inline">HelmRelease</code>:
+          drift detection is enabled cluster-wide, CRDs use <code class="inline">CreateReplace</code>,
+          and destructive pruning is explicitly disabled on stateful primitives
+          (<code class="inline">Namespace</code>, <code class="inline">PVC</code>, CloudNativePG
+          <code class="inline">Cluster</code>, <code class="inline">Certificate</code>, and MetalLB
+          pools). Crucially, <span class="text-ink">automatic Helm rollbacks are disabled</span> in
+          favor of <code class="inline">RetryOnFailure</code> (10m interval) plus alerting: rolling
+          an application binary back against a forward-only database schema migration causes worse
+          incidents than retrying in place.
+        </p>
+      </section>
+
+      <!-- 04: NETWORKING, STORAGE & DATA -->
+      <section
+        id="network-data"
+        data-section-index="3"
+        class="tui-box relative border border-hairline rounded-[2px] px-6 py-7 md:px-8 md:py-8 scroll-mt-24 space-y-5"
+      >
+        <span class="tui-legend absolute -top-2.5 left-4 bg-bg px-2 text-xs text-muted tracking-wide transition-colors">
+          04 / networking, storage &amp; data
+        </span>
+
+        <div class="space-y-3 text-sm leading-relaxed text-muted">
+          <p>
+            <span class="text-cyan">Edge &amp; DNS:</span> MetalLB advertises an L2 address pool
+            (<code class="inline">192.168.0.210–.220</code>) with three reserved VIPs:
+            <code class="inline">.211</code> for Traefik (3 replicas, HTTP/3, topology spread,
+            PDB) and <code class="inline">.212</code>/<code class="inline">.213</code> for HA
+            Blocky DNS. Blocky handles split-horizon LAN resolution, network-wide ad and tracker
+            blocking across 12 curated lists, and encrypted DoT/DoH upstream queries to Cloudflare
+            and Quad9. <code class="inline">cert-manager</code> mints a wildcard Let's Encrypt
+            certificate via Cloudflare DNS-01, and Reflector mirrors that TLS secret into Traefik.
+          </p>
+
+          <p>
+            <span class="text-cyan">Remote access with zero open ports:</span> Nothing is port-forwarded
+            on the home router. The Tailscale Kubernetes Operator runs a 2-replica
+            <code class="inline">Connector</code> advertising only the cluster pod CIDR
+            (<code class="inline">10.40.0.0/14</code>) and the three MetalLB VIPs - giving seamless
+            Split DNS access to every <code class="inline">https://&lt;app&gt;.&lt;domain&gt;</code>
+            service without exposing the rest of the home LAN. A 2-replica Tailscale
+            <code class="inline">ProxyGroup</code> exposes the Kubernetes API in authenticated mode
+            over the tailnet, while <code class="inline">cloudflared</code> handles targeted
+            external paths like the GitHub webhook receiver behind a deny-all ingress
+            <code class="inline">NetworkPolicy</code>.
+          </p>
+
+          <p>
+            <span class="text-cyan">Storage, PostgreSQL &amp; registry mirror:</span> Latency-sensitive
+            workloads use Longhorn replicated NVMe volumes on <code class="inline">rpi5-1..3</code>,
+            while media libraries mount the RAID-5 NAS over NFS. Eight active CloudNativePG
+            PostgreSQL clusters serve stateful apps (<code class="inline">authentik-postgres</code>
+            runs 2 HA instances; Grafana, Immich, Vaultwarden, Mealie, n8n, Gatus, and qui each run
+            an isolated single-instance cluster), all enforcing <code class="inline">hostssl</code>
+            with <code class="inline">scram-sha-256</code> and exporting
+            <code class="inline">PodMonitor</code> metrics. To avoid Docker Hub rate limits and
+            speed up multi-arch pulls, an in-cluster <code class="inline">Zot</code> OCI registry
+            on <code class="inline">NodePort 30500</code> acts as a pull-through mirror for
+            <code class="inline">docker.io</code>, <code class="inline">ghcr.io</code>, and
+            <code class="inline">quay.io</code> with automatic upstream fallback.
+          </p>
+        </div>
+      </section>
+
+      <!-- 05: SECURITY, CI/CD & OBSERVABILITY -->
+      <section
+        id="security-ops"
+        data-section-index="4"
+        class="tui-box relative border border-hairline rounded-[2px] px-6 py-7 md:px-8 md:py-8 scroll-mt-24 space-y-5"
+      >
+        <span class="tui-legend absolute -top-2.5 left-4 bg-bg px-2 text-xs text-muted tracking-wide transition-colors">
+          05 / security, ci/cd &amp; observability
+        </span>
+
+        <div class="space-y-3 text-sm leading-relaxed text-muted">
+          <p>
+            <span class="text-lavender">Secrets &amp; identity:</span> The repository is public, so
+            every credential is encrypted in Git with SOPS + multi-recipient Age (a dedicated
+            in-cluster <code class="inline">sops-age</code> key plus per-workstation keys that are
+            never copied between machines). Environment values and domains come from Flux
+            <code class="inline">postBuild</code> substitution via an encrypted
+            <code class="inline">cluster-vars</code> secret. Access control combines Authentik SSO
+            (2 server replicas, declarative blueprints for OIDC, Traefik ForwardAuth, and a
+            Jellyfin LDAP outpost), 53 active <code class="inline">NetworkPolicy</code> manifests,
+            and Pod Security Admission (<code class="inline">restricted</code> on Traefik,
+            cert-manager, CNPG, Zot, ARC runners, n8n, and Vaultwarden; <code class="inline">baseline</code>
+            where host/runtime capabilities require it).
+          </p>
+
+          <p>
+            <span class="text-lavender">CI/CD &amp; updates:</span> Self-hosted GitHub Actions ARC
+            runners (<code class="inline">x64</code> and <code class="inline">arm64</code>) run
+            under PSA <code class="inline">restricted</code> with
+            <code class="inline">automountServiceAccountToken: false</code> and egress isolation,
+            automatically routing fork PRs back to <code class="inline">ubuntu-latest</code>. Every
+            PR runs path-filtered linting (<code class="inline">yamllint</code>,
+            <code class="inline">kube-linter</code>, <code class="inline">ansible-lint</code>,
+            <code class="inline">shellcheck</code>, <code class="inline">actionlint</code>,
+            <code class="inline">markdownlint</code>, <code class="inline">codespell</code>,
+            <code class="inline">gitleaks</code>), Kustomize + <code class="inline">kubeconform</code>
+            + Helm rendering validation, and Trivy IaC scans, while <code class="inline">main</code>
+            boots a 3-node <code class="inline">kind</code> E2E cluster to smoke-test Flux
+            reconciliation. Renovate runs daily at 04:00 UTC with a 3-day release soak window,
+            manual review on every PR, and automated major PostgreSQL upgrades disabled.
+          </p>
+
+          <p>
+            <span class="text-lavender">Observability &amp; 03:00 runbooks:</span> Metrics flow
+            through <code class="inline">kube-prometheus-stack</code> (Prometheus, Alertmanager,
+            CNPG-backed Grafana, Kromgo live badges, and Grafana MCP). Logs ship from a Grafana
+            Alloy DaemonSet to Loki backed by <code class="inline">RustFS</code> S3-compatible
+            object storage on Longhorn. Independently, Gatus probes internal services, DNS
+            resolution and ad-blocking assertions, and external HTTPS endpoints with 14-day TLS
+            expiry checks, alerting to Discord and Gotify. A Prometheus Watchdog deadman switch
+            fires through Gatus if heartbeats stop for more than 15 minutes - catching silent
+            alerting outages. Backing those alerts are 16 concise operational runbooks (from
+            <code class="inline">etcd</code> quorum and Longhorn NVMe SMART wear to CNPG upgrades
+            and Authentik outages), with CI enforcing alert-name parity between
+            <code class="inline">PrometheusRule</code> specs and runbook docs.
+          </p>
+        </div>
+      </section>
+
+      <!-- 06: WORKLOADS & BENEFITS -->
+      <section
+        id="benefits"
+        data-section-index="5"
+        class="tui-box relative border border-hairline rounded-[2px] px-6 py-7 md:px-8 md:py-8 scroll-mt-24 space-y-5"
+      >
+        <span class="tui-legend absolute -top-2.5 left-4 bg-bg px-2 text-xs text-muted tracking-wide transition-colors">
+          06 / workloads &amp; benefits
+        </span>
+
+        <p class="text-sm leading-relaxed text-muted">
+          On top of the platform run practical daily services: Vaultwarden for passwords, Immich
+          for photo and video backups, Home Assistant for home automation, Mealie for recipes, n8n
+          for workflow automation, Gatus and Gotify for health and push notifications, and a full
+          Jellyfin, Navidrome, and *arr media stack with hardware-accelerated transcoding.
+        </p>
+
+        <ul class="space-y-3 text-sm leading-relaxed text-muted">
+          <li>
+            <span class="text-cyan mr-2">–</span><span class="text-ink">Zero-risk production rehearsal:</span>
+            Debugging CRD upgrades, PostgreSQL operator failovers, NetworkPolicy drops, and Flux
+            reconciliation graphs at home builds real operational intuition that transfers directly
+            to enterprise SRE work.
+          </li>
+          <li>
+            <span class="text-cyan mr-2">–</span><span class="text-ink">Declarative recovery:</span>
+            Replacing a failed node or undoing a broken change is an Ansible playbook run or a
+            <code class="inline">git revert</code>, not an evening spent reconstructing hand-edited
+            configuration from memory.
+          </li>
+          <li>
+            <span class="text-cyan mr-2">–</span><span class="text-ink">Data ownership &amp; privacy:</span>
+            Passwords, family photos, smart-home telemetry, and DNS queries stay on hardware I own
+            with no vendor lock-in or surprise subscription changes.
+          </li>
+          <li>
+            <span class="text-cyan mr-2">–</span><span class="text-ink">Low-touch weekly maintenance:</span>
+            Renovate PRs, CI validation gates, and high-signal alerts keep ongoing upkeep to a few
+            minutes of PR review per week instead of weekend firefighting.
+          </li>
+        </ul>
+
+        <p class="text-sm leading-relaxed text-ink/90 pt-2 border-t border-hairline">
+          The biggest takeaway is that reliability habits scale down just as well as they scale up.
+          Treating a seven-node cluster on a shelf with the same rigor as a production fleet makes
+          it quieter, safer to change, and genuinely fun to operate.
+        </p>
+      </section>
+
+      <!-- FOOTER NAVIGATION -->
+      <footer class="border border-hairline rounded-[2px] px-6 py-5 md:px-8 flex flex-wrap items-center justify-between gap-4 text-xs">
+        <div class="flex flex-wrap items-center gap-x-5 gap-y-2">
+          <a href="/" class="text-ink hover:text-cyan transition-colors">
+            [← back to jurczak.live]
+          </a>
+          <a
+            href="https://github.com/marcinjurczak/homelab"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="text-muted hover:text-cyan transition-colors"
+          >
+            [homelab repo ↗]
+          </a>
+          <a
+            href="https://github.com/marcinjurczak/homelab/blob/main/ARCHITECTURE.md"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="text-muted hover:text-lavender transition-colors"
+          >
+            [architecture.md ↗]
+          </a>
+        </div>
+        <button
+          type="button"
+          onclick="openQuickJump()"
+          class="text-subtle hover:text-muted transition-colors cursor-pointer"
+        >
+          [press / to jump]
+        </button>
+      </footer>
+
+    </main>
+  </div>
+
+  <!-- QUICK JUMP MODAL (Triggered via `/` or clicking hints) -->
+  <div
+    id="quick-jump-modal"
+    class="fixed inset-0 z-50 hidden items-start justify-center bg-black/70 backdrop-blur-[2px] px-4 pt-[15vh]"
+    role="dialog"
+    aria-modal="true"
+    aria-label="Quick jump menu"
+  >
+    <div
+      id="quick-jump-panel"
+      class="relative w-full max-w-lg bg-surface border border-hairline-active rounded-[2px] shadow-2xl"
+    >
+      <span class="absolute -top-2.5 left-4 bg-surface px-2 text-xs text-cyan tracking-wide">
+        quick jump
+      </span>
+
+      <!-- Search Input -->
+      <div class="flex items-center gap-2.5 px-4 py-3.5 border-b border-hairline">
+        <span class="text-cyan text-sm select-none">&gt;</span>
+        <input
+          id="quick-jump-input"
+          type="text"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="type to filter..."
+          class="w-full bg-transparent text-sm text-ink placeholder-subtle focus:outline-none"
+        />
+        <kbd class="text-[11px] text-subtle border border-hairline px-1.5 py-0.5 rounded-[2px]">esc</kbd>
+      </div>
+
+      <!-- Filtered Command List -->
+      <ul
+        id="quick-jump-list"
+        class="max-h-72 overflow-y-auto py-2 text-sm divide-y divide-hairline/40"
+      ></ul>
+
+      <!-- Modal Footer Hint -->
+      <div class="px-4 py-2.5 border-t border-hairline flex items-center justify-between text-[11px] text-subtle">
+        <span>↑/↓ or ctrl+j/k to select</span>
+        <span>enter to run</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- STANDALONE SCRIPT: Scroll-Synced TOC, Keyboard Navigation & Quick Jump -->
+  <script>
+    (function () {
+      'use strict';
+
+      const sections = Array.from(document.querySelectorAll('main > section[id]'));
+      const navItems = Array.from(document.querySelectorAll('.nav-item'));
+      let activeIndex = 0;
+      let isProgrammaticScroll = false;
+      let programmaticScrollTimer = null;
+
+      function unlockProgrammaticScroll() {
+        isProgrammaticScroll = false;
+        if (programmaticScrollTimer) {
+          clearTimeout(programmaticScrollTimer);
+          programmaticScrollTimer = null;
+        }
+      }
+
+      function setActiveSection(index, shouldScroll = false) {
+        if (index < 0 || index >= sections.length) return;
+        activeIndex = index;
+        const targetId = sections[index].id;
+
+        sections.forEach((sec, i) => {
+          sec.classList.toggle('is-focused', i === index);
+        });
+
+        navItems.forEach((link) => {
+          const isMatch = link.dataset.navTarget === targetId;
+          const idxSpan = link.querySelector('.nav-idx');
+          link.classList.toggle('text-ink', isMatch);
+          link.classList.toggle('text-muted', !isMatch);
+          if (idxSpan) {
+            idxSpan.classList.toggle('text-cyan', isMatch);
+            idxSpan.classList.toggle('text-subtle', !isMatch);
+          }
+        });
+
+        if (shouldScroll) {
+          isProgrammaticScroll = true;
+          clearTimeout(programmaticScrollTimer);
+          programmaticScrollTimer = setTimeout(unlockProgrammaticScroll, 800);
+          sections[index].scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      }
+
+      let scrollRafId = null;
+
+      function syncActiveSectionFromScroll() {
+        scrollRafId = null;
+        if (isProgrammaticScroll || sections.length === 0) return;
+
+        const scrollY = window.scrollY;
+        const viewportHeight = window.innerHeight;
+        const docHeight = document.documentElement.scrollHeight;
+        const maxScroll = docHeight - viewportHeight;
+        if (maxScroll <= 0) return;
+
+        const progress = Math.min(Math.max(scrollY / maxScroll, 0), 1);
+        const firstRect = sections[0].getBoundingClientRect();
+        const lastRect = sections[sections.length - 1].getBoundingClientRect();
+        const firstTop = firstRect.top + scrollY;
+        const firstMid = firstTop + firstRect.height / 2;
+        const lastMid = lastRect.top + scrollY + lastRect.height / 2;
+
+        const topAnchor = Math.max(firstTop + 1, Math.min(viewportHeight * 0.22, firstMid));
+        const bottomAnchor = Math.max(topAnchor, lastMid - maxScroll);
+        const viewportAnchor = topAnchor + Math.pow(progress, 1.5) * (bottomAnchor - topAnchor);
+        const docAnchor = scrollY + viewportAnchor;
+
+        let nextIndex = 0;
+        for (let i = 0; i < sections.length; i++) {
+          const secTop = sections[i].getBoundingClientRect().top + scrollY;
+          if (secTop <= docAnchor) {
+            nextIndex = i;
+          }
+        }
+
+        if (nextIndex !== activeIndex) {
+          setActiveSection(nextIndex, false);
+        }
+      }
+
+      window.addEventListener(
+        'scroll',
+        () => {
+          if (scrollRafId === null) {
+            scrollRafId = window.requestAnimationFrame(syncActiveSectionFromScroll);
+          }
+        },
+        { passive: true }
+      );
+      window.addEventListener('scrollend', unlockProgrammaticScroll, { passive: true });
+      window.addEventListener('wheel', unlockProgrammaticScroll, { passive: true });
+      window.addEventListener('touchstart', unlockProgrammaticScroll, { passive: true });
+      window.addEventListener(
+        'resize',
+        () => {
+          if (scrollRafId === null) {
+            scrollRafId = window.requestAnimationFrame(syncActiveSectionFromScroll);
+          }
+        },
+        { passive: true }
+      );
+
+      navItems.forEach((link, idx) => {
+        link.addEventListener('click', (e) => {
+          e.preventDefault();
+          setActiveSection(idx, true);
+        });
+      });
+
+      /* =========================================================================
+       * QUICK JUMP MODAL (`/`)
+       * ========================================================================= */
+      const modal = document.getElementById('quick-jump-modal');
+      const modalInput = document.getElementById('quick-jump-input');
+      const modalList = document.getElementById('quick-jump-list');
+
+      const COMMANDS = [
+        { label: '01 / Motivation', hint: '01', action: () => setActiveSection(0, true) },
+        { label: '02 / Hardware & Topology', hint: '02', action: () => setActiveSection(1, true) },
+        { label: '03 / GitOps Architecture', hint: '03', action: () => setActiveSection(2, true) },
+        { label: '04 / Networking, Storage & Data', hint: '04', action: () => setActiveSection(3, true) },
+        { label: '05 / Security, CI/CD & Observability', hint: '05', action: () => setActiveSection(4, true) },
+        { label: '06 / Workloads & Benefits', hint: '06', action: () => setActiveSection(5, true) },
+        { label: 'Back to jurczak.live', hint: 'g', action: () => { window.location.href = '/'; } },
+        {
+          label: 'Open homelab on GitHub',
+          hint: '↗',
+          action: () => window.open('https://github.com/marcinjurczak/homelab', '_blank', 'noopener'),
+        },
+        {
+          label: 'Open ARCHITECTURE.md',
+          hint: '↗',
+          action: () =>
+            window.open(
+              'https://github.com/marcinjurczak/homelab/blob/main/ARCHITECTURE.md',
+              '_blank',
+              'noopener'
+            ),
+        },
+      ];
+
+      let filteredCommands = [...COMMANDS];
+      let selectedCmdIndex = 0;
+
+      function renderQuickJumpList() {
+        if (filteredCommands.length === 0) {
+          modalList.innerHTML =
+            '<li class="px-4 py-3 text-xs text-subtle">No matching commands.</li>';
+          return;
+        }
+
+        modalList.innerHTML = filteredCommands
+          .map((cmd, idx) => {
+            const isSelected = idx === selectedCmdIndex;
+            return `
+              <li>
+                <button
+                  type="button"
+                  data-cmd-idx="${idx}"
+                  class="w-full px-4 py-2.5 flex items-center justify-between text-left transition-colors cursor-pointer ${
+                    isSelected ? 'bg-hairline/70 text-ink' : 'text-muted hover:text-ink hover:bg-hairline/30'
+                  }"
+                >
+                  <span class="flex items-center gap-2.5">
+                    <span class="text-xs ${isSelected ? 'text-cyan' : 'text-transparent'}">›</span>
+                    <span>${cmd.label}</span>
+                  </span>
+                  <span class="text-xs text-subtle">${cmd.hint}</span>
+                </button>
+              </li>`;
+          })
+          .join('');
+
+        modalList.querySelectorAll('button[data-cmd-idx]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const idx = Number(btn.dataset.cmdIdx);
+            executeCommand(idx);
+          });
+        });
+      }
+
+      function executeCommand(idx) {
+        const cmd = filteredCommands[idx];
+        closeQuickJump();
+        if (cmd && typeof cmd.action === 'function') {
+          cmd.action();
+        }
+      }
+
+      window.openQuickJump = function () {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        modalInput.value = '';
+        filteredCommands = [...COMMANDS];
+        selectedCmdIndex = 0;
+        renderQuickJumpList();
+        setTimeout(() => modalInput.focus(), 10);
+      };
+
+      function closeQuickJump() {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        modalInput.blur();
+      }
+
+      modalInput.addEventListener('input', (e) => {
+        const q = e.target.value.trim().toLowerCase();
+        filteredCommands = COMMANDS.filter(
+          (cmd) =>
+            cmd.label.toLowerCase().includes(q) || cmd.hint.toLowerCase().includes(q)
+        );
+        selectedCmdIndex = 0;
+        renderQuickJumpList();
+      });
+
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeQuickJump();
+      });
+
+      document.addEventListener('keydown', (e) => {
+        const isModalOpen = !modal.classList.contains('hidden');
+        const activeTag = document.activeElement?.tagName;
+        const isTyping =
+          activeTag === 'INPUT' ||
+          activeTag === 'TEXTAREA' ||
+          document.activeElement?.isContentEditable;
+
+        if (isModalOpen) {
+          if (e.key === 'Escape') {
+            e.preventDefault();
+            closeQuickJump();
+          } else if (e.key === 'ArrowDown' || (e.ctrlKey && e.key === 'j')) {
+            e.preventDefault();
+            if (filteredCommands.length > 0) {
+              selectedCmdIndex = (selectedCmdIndex + 1) % filteredCommands.length;
+              renderQuickJumpList();
+            }
+          } else if (e.key === 'ArrowUp' || (e.ctrlKey && e.key === 'k')) {
+            e.preventDefault();
+            if (filteredCommands.length > 0) {
+              selectedCmdIndex =
+                (selectedCmdIndex - 1 + filteredCommands.length) % filteredCommands.length;
+              renderQuickJumpList();
+            }
+          } else if (e.key === 'Enter') {
+            e.preventDefault();
+            executeCommand(selectedCmdIndex);
+          }
+          return;
+        }
+
+        if (isTyping || e.metaKey || e.ctrlKey || e.altKey) return;
+
+        if (e.key === '/') {
+          e.preventDefault();
+          window.openQuickJump();
+        } else if (e.key === 'j') {
+          e.preventDefault();
+          setActiveSection(Math.min(activeIndex + 1, sections.length - 1), true);
+        } else if (e.key === 'k') {
+          e.preventDefault();
+          setActiveSection(Math.max(activeIndex - 1, 0), true);
+        } else if (e.key === 'g') {
+          e.preventDefault();
+          window.location.href = '/';
+        } else if (e.key >= '1' && e.key <= '6') {
+          e.preventDefault();
+          setActiveSection(Number(e.key) - 1, true);
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

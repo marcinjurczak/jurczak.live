@@ -71,6 +71,7 @@ data "aws_iam_policy_document" "github_deploy_permissions" {
     resources = [
       "${aws_s3_bucket.site.arn}/index.html",
       "${aws_s3_bucket.site.arn}/favicon.svg",
+      "${aws_s3_bucket.site.arn}/blog/*",
     ]
   }
 
