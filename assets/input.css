@@ -1,0 +1,55 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Base typography & scrollbar restraint */
+html,
+body {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  background-color: #121316;
+  color: #e6e8ec;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Subtle active section border highlight */
+.tui-box {
+  transition: border-color 180ms ease;
+}
+.tui-box.is-focused {
+  border-color: #4b5263;
+}
+.tui-box.is-focused .tui-legend {
+  color: #7dcfff;
+}
+
+/* Subtle partial swap fade-in */
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(2px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+.htmx-fade {
+  animation: fadeIn 160ms ease-out;
+}
+
+/* Custom minimal scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #121316;
+}
+::-webkit-scrollbar-thumb {
+  background: #262932;
+  border-radius: 2px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #4b5263;
+}

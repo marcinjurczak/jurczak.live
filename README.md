@@ -59,18 +59,21 @@ flowchart LR
 <details>
 <summary><strong>Frontend Implementation Details</strong></summary>
 
-- **Zero build step**: Single-file [`index.html`](./index.html) + SVG [`favicon.svg`](./favicon.svg) using Tailwind Play CDN, HTMX 2.0.4, and JetBrains Mono.
+- **Precompiled static CSS & zero 3rd-party JS**: Minified [`assets/styles.css`](./assets/styles.css) compiled with the standalone Tailwind CSS CLI (no runtime Play CDN) and zero-dependency [`assets/app.js`](./assets/app.js) (no HTMX CDN), enabling a strict CSP (`script-src 'self'`, zero `'unsafe-inline'`).
 - **Scroll-synced focus**: Tracks scroll position across the viewport to highlight the active section border and sidebar entry.
-- **HTMX partial swaps**: Category filters (`/partials/stack?cat=...`) and expandable `[inspect]` drawers (`/partials/project/*`) use standard HTMX attributes (`hx-get`, `hx-target`, `hx-swap`).
-- **Client-side XHR shim**: An inline `XMLHttpRequest` interceptor resolves `/partials/*` routes in-browser so the page runs purely statically with no backend server.
+- **Delegated client partials**: Category filters (`data-partial="/partials/stack?cat=..."`) and expandable `[inspect]` drawers (`data-partial="/partials/project/*"`) swap in-browser cleanly without external libraries.
+- **SEO, social cards & error UX**: OpenGraph / Twitter Card meta tags with a 1200x630 TUI [`og-image.png`](./og-image.png), `Person` JSON-LD, [`robots.txt`](./robots.txt), [`sitemap.xml`](./sitemap.xml), and a custom TUI [`404.html`](./404.html).
 
 </details>
 
 ## CI/CD Workflows
 
+All GitHub Actions are pinned by full commit SHA.
+
 | Workflow | Trigger | Purpose |
 | --- | --- | --- |
-| [`deploy.yml`](./.github/workflows/deploy.yml) | Push to `main` (`index.html`, `favicon.svg`) / manual | Uploads static assets to S3 (`s-maxage=31536000`) and invalidates CloudFront (`/*`) via keyless OIDC |
+| [`deploy.yml`](./.github/workflows/deploy.yml) | Push to `main` (static assets) / manual | Uploads static assets (`index.html`, `404.html`, `og-image.png`, `robots.txt`, `sitemap.xml`, `assets/*`) to S3 and invalidates CloudFront (`/*`) via keyless OIDC |
+| [`site-check.yml`](./.github/workflows/site-check.yml) | PR / push (site assets & CF Function) | Verifies JS syntax (`node --check`), compiled CSS, `sitemap.xml`, strict CSP hygiene, and external links (`lychee`) |
 | [`terraform-validate.yml`](./.github/workflows/terraform-validate.yml) | PR / push (`infra/**`) | Runs `terraform fmt -check`, `terraform validate` (`-lockfile=readonly`), and Trivy IaC scan (`HIGH,CRITICAL`) |
 | [`terraform-plan.yml`](./.github/workflows/terraform-plan.yml) | Same-repo PR (`infra/**`), Mondays `08:00 UTC`, manual | Runs read-only `terraform plan -lock=false` (sanitized PR comments + drift alerts); `apply` stays manual via AWS SSO |
 
@@ -78,15 +81,26 @@ flowchart LR
 
 ```text
 .
-├── index.html                        # Standalone TUI static site (Tailwind CDN, HTMX, inline XHR shim, <meta> CSP)
+├── index.html                        # TUI static site (strict CSP, OpenGraph/JSON-LD, zero 3rd-party JS)
+├── 404.html                          # Custom TUI 404 error page (served by CloudFront for 403/404)
 ├── favicon.svg                       # Custom terminal SVG favicon
+├── og-image.png                      # 1200x630 TUI OpenGraph / LinkedIn preview card
+├── robots.txt                        # Crawler directives + sitemap pointer
+├── sitemap.xml                       # XML sitemap for search engines
+├── tailwind.config.js                # Tailwind CSS v3 theme tokens
+├── assets/
+│   ├── input.css                     # Tailwind CSS source + TUI component rules
+│   ├── styles.css                    # Precompiled minified CSS (~16 KB)
+│   └── app.js                        # Vanilla JS partial swaps, scroll sync, keyboard nav & Quick Jump
 ├── .github/workflows/
 │   ├── deploy.yml                    # Keyless OIDC static deploy to S3 + CloudFront invalidation
+│   ├── site-check.yml                # JS syntax, strict CSP hygiene, XML & lychee broken-link check
 │   ├── terraform-validate.yml        # Terraform fmt, validate, and Trivy IaC security scan
 │   └── terraform-plan.yml            # Read-only PR plan comments & weekly drift detection
 └── infra/                            # $0.00/mo AWS Terraform stack (see infra/README.md)
     ├── bootstrap/                    # Encrypted, versioned S3 remote state bucket (native .tflock)
-    ├── cloudfront.tf                 # CloudFront distribution, OAC, Managed-SecurityHeadersPolicy, Flat-Rate FREE Plan
+    ├── functions/url-rewrite.js      # Free CloudFront Function (clean URLs + /cv -> cv.jurczak.site)
+    ├── cloudfront.tf                 # CloudFront distribution, OAC, strict CSP, CF Function, custom /404.html
     ├── waf.tf                        # Bundled AWS WAFv2 (Common Rules, IP Reputation, 1k/5m Rate Limit)
     ├── s3.tf                         # Private site bucket (Block Public Access, SSE-S3, SSE-C blocked, lifecycle)
     ├── dns.tf                        # Optional Route 53 or external Cloudflare DNS + ACM TLS certificate
@@ -97,10 +111,16 @@ flowchart LR
 
 ## Running Locally
 
-Open [`index.html`](./index.html) directly in a browser, or serve it locally:
+Serve the repository locally (required so root-relative `/assets/*` paths resolve cleanly):
 
 ```bash
 python3 -m http.server 8000
+```
+
+To rebuild `assets/styles.css` after changing Tailwind classes:
+
+```bash
+tailwindcss -i assets/input.css -o assets/styles.css --minify
 ```
 
 Then visit `http://localhost:8000`.

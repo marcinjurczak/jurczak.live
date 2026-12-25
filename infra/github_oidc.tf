@@ -70,7 +70,12 @@ data "aws_iam_policy_document" "github_deploy_permissions" {
 
     resources = [
       "${aws_s3_bucket.site.arn}/index.html",
+      "${aws_s3_bucket.site.arn}/404.html",
       "${aws_s3_bucket.site.arn}/favicon.svg",
+      "${aws_s3_bucket.site.arn}/og-image.png",
+      "${aws_s3_bucket.site.arn}/robots.txt",
+      "${aws_s3_bucket.site.arn}/sitemap.xml",
+      "${aws_s3_bucket.site.arn}/assets/*",
     ]
   }
 
@@ -185,6 +190,18 @@ data "aws_iam_policy_document" "github_terraform_plan_permissions" {
       "cloudfront:ListTagsForResource",
     ]
     resources = [aws_cloudfront_distribution.portfolio.arn]
+  }
+
+  statement {
+    sid    = "ReadCloudFrontFunctions"
+    effect = "Allow"
+    actions = [
+      "cloudfront:DescribeFunction",
+      "cloudfront:GetFunction",
+    ]
+    resources = [
+      "arn:aws:cloudfront::${data.aws_caller_identity.current.account_id}:function/*",
+    ]
   }
 
   statement {

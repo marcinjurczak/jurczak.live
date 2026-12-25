@@ -5,7 +5,13 @@ on:
     branches: [main]
     paths:
       - "index.html"
+      - "404.html"
       - "favicon.svg"
+      - "og-image.png"
+      - "robots.txt"
+      - "sitemap.xml"
+      - "assets/styles.css"
+      - "assets/app.js"
       - ".github/workflows/deploy.yml"
   workflow_dispatch:
 
@@ -27,7 +33,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Verify required GitHub repository secrets
         run: |
@@ -45,7 +51,7 @@ jobs:
           CLOUDFRONT_DISTRIBUTION_ID: ${{ secrets.CLOUDFRONT_DISTRIBUTION_ID }}
 
       - name: Configure AWS credentials via OIDC
-        uses: aws-actions/configure-aws-credentials@v4
+        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4
         with:
           role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION || 'eu-north-1' }}
@@ -56,9 +62,33 @@ jobs:
             --content-type "text/html; charset=utf-8" \
             --cache-control "public, max-age=300, s-maxage=31536000, must-revalidate"
 
+          aws s3 cp 404.html "s3://${S3_BUCKET_NAME}/404.html" \
+            --content-type "text/html; charset=utf-8" \
+            --cache-control "public, max-age=300, s-maxage=31536000, must-revalidate"
+
           aws s3 cp favicon.svg "s3://${S3_BUCKET_NAME}/favicon.svg" \
             --content-type "image/svg+xml" \
             --cache-control "public, max-age=604800, s-maxage=31536000"
+
+          aws s3 cp og-image.png "s3://${S3_BUCKET_NAME}/og-image.png" \
+            --content-type "image/png" \
+            --cache-control "public, max-age=604800, s-maxage=31536000"
+
+          aws s3 cp robots.txt "s3://${S3_BUCKET_NAME}/robots.txt" \
+            --content-type "text/plain; charset=utf-8" \
+            --cache-control "public, max-age=86400, s-maxage=31536000"
+
+          aws s3 cp sitemap.xml "s3://${S3_BUCKET_NAME}/sitemap.xml" \
+            --content-type "application/xml; charset=utf-8" \
+            --cache-control "public, max-age=86400, s-maxage=31536000"
+
+          aws s3 cp assets/styles.css "s3://${S3_BUCKET_NAME}/assets/styles.css" \
+            --content-type "text/css; charset=utf-8" \
+            --cache-control "public, max-age=3600, s-maxage=31536000, must-revalidate"
+
+          aws s3 cp assets/app.js "s3://${S3_BUCKET_NAME}/assets/app.js" \
+            --content-type "application/javascript; charset=utf-8" \
+            --cache-control "public, max-age=3600, s-maxage=31536000, must-revalidate"
         env:
           S3_BUCKET_NAME: ${{ secrets.S3_BUCKET_NAME }}
 
