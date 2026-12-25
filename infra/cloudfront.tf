@@ -50,7 +50,7 @@ resource "aws_cloudfront_response_headers_policy" "security_headers" {
     }
 
     content_security_policy {
-      content_security_policy = "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com https://unpkg.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+      content_security_policy = "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
       override                = true
     }
   }
@@ -58,6 +58,16 @@ resource "aws_cloudfront_response_headers_policy" "security_headers" {
   lifecycle {
     create_before_destroy = true
   }
+}
+
+# Free CloudFront Function (Always Free up to 2M invocations/month) for clean
+# extensionless URLs (e.g. /blog/homelab -> /blog/homelab.html) and /cv redirect.
+resource "aws_cloudfront_function" "url_rewrite" {
+  name    = "${var.project_name}-url-rewrite"
+  runtime = "cloudfront-js-2.0"
+  comment = "Rewrite extensionless paths to .html and redirect /cv to cv.jurczak.site"
+  publish = true
+  code    = file("${path.module}/functions/url-rewrite.js")
 }
 
 resource "aws_cloudfront_distribution" "portfolio" {
@@ -88,22 +98,27 @@ resource "aws_cloudfront_distribution" "portfolio" {
       ? data.aws_cloudfront_response_headers_policy.managed_security_headers.id
       : aws_cloudfront_response_headers_policy.security_headers[0].id
     )
+
+    function_association {
+      event_type   = "viewer-request"
+      function_arn = aws_cloudfront_function.url_rewrite.arn
+    }
   }
 
-  # S3 OAC without s3:ListBucket returns 403 for missing keys; serve index.html
-  # cleanly with a 404 status so unknown paths never leak raw S3 XML errors.
+  # S3 OAC without s3:ListBucket returns 403 for missing keys; serve custom TUI
+  # 404.html with an HTTP 404 status so unknown paths never leak raw S3 XML.
   custom_error_response {
     error_code            = 403
     response_code         = 404
-    response_page_path    = "/index.html"
-    error_caching_min_ttl = 86400
+    response_page_path    = "/404.html"
+    error_caching_min_ttl = 300
   }
 
   custom_error_response {
     error_code            = 404
     response_code         = 404
-    response_page_path    = "/index.html"
-    error_caching_min_ttl = 86400
+    response_page_path    = "/404.html"
+    error_caching_min_ttl = 300
   }
 
   restrictions {

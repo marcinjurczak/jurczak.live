@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'"
+  />
+  <title>404 — Route Not Found | Marcin Jurczak</title>
+  <meta name="robots" content="noindex" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="/assets/styles.css" />
+</head>
+<body class="bg-bg text-ink min-h-screen flex items-center justify-center px-6 selection:bg-cyan/20 selection:text-cyan">
+  <main class="w-full max-w-xl">
+    <section class="tui-box is-focused border border-hairline bg-surface/60 rounded-sm p-6 md:p-8 space-y-5">
+      <div class="flex items-center justify-between text-xs">
+        <span class="tui-legend font-semibold tracking-wider uppercase text-cyan">404 / not found</span>
+        <span class="text-subtle">HTTP 404</span>
+      </div>
+      <div class="space-y-2">
+        <h1 class="text-lg font-semibold text-ink">Route does not exist on jurczak.live</h1>
+        <p class="text-xs leading-relaxed text-muted">
+          The requested path could not be resolved on CloudFront / S3 origin. Use one of the links below to return to the portfolio or view my CV.
+        </p>
+      </div>
+      <div class="pt-3 border-t border-hairline flex flex-wrap gap-3 text-xs">
+        <a
+          href="/"
+          class="px-3 py-1.5 border border-cyan/50 text-cyan hover:bg-cyan/10 rounded-sm transition-colors"
+        >[cd ~ / home]</a>
+        <a
+          href="https://cv.jurczak.site/"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="px-3 py-1.5 border border-hairline text-muted hover:text-ink hover:border-hairline-active rounded-sm transition-colors"
+        >[cv ↗]</a>
+        <a
+          href="https://github.com/marcinjurczak"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="px-3 py-1.5 border border-hairline text-muted hover:text-ink hover:border-hairline-active rounded-sm transition-colors"
+        >[github ↗]</a>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

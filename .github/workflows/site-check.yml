@@ -1,0 +1,63 @@
+name: Site Quality & Link Check
+
+on:
+  pull_request:
+    paths:
+      - "*.html"
+      - "blog/**"
+      - "assets/**"
+      - "robots.txt"
+      - "sitemap.xml"
+      - "infra/functions/**"
+      - ".github/workflows/site-check.yml"
+  push:
+    branches: [main]
+    paths:
+      - "*.html"
+      - "blog/**"
+      - "assets/**"
+      - "robots.txt"
+      - "sitemap.xml"
+      - "infra/functions/**"
+      - ".github/workflows/site-check.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate-site:
+    name: Validate JS, XML, CSP & Links
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Check JavaScript syntax
+        run: |
+          node --check assets/app.js
+          node --check infra/functions/url-rewrite.js
+
+      - name: Validate compiled CSS, XML sitemap, and strict CSP hygiene
+        run: |
+          test -s assets/styles.css
+          python3 -c "import xml.etree.ElementTree as ET; ET.parse('sitemap.xml')"
+          if grep -rnE "cdn\.tailwindcss\.com|unpkg\.com|onclick=" index.html 404.html; then
+            echo "::error::Found prohibited CDN script or inline event handler violating strict CSP"
+            exit 1
+          fi
+
+      - name: Check external links (lychee)
+        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2
+        with:
+          args: >-
+            --verbose
+            --no-progress
+            --exclude "^https://linkedin\\.com"
+            --exclude "^https://www\\.linkedin\\.com"
+            --exclude "^https://cv\\.jurczak\\.site"
+            --exclude "^https://jurczak\\.live/og-image\\.png$"
+            --exclude "^https://jurczak\\.live/sitemap\\.xml$"
+            --exclude "^https://www\\.credly\\.com"
+            index.html 404.html README.md
+          fail: true
