@@ -53,6 +53,7 @@ jobs:
           args: >-
             --verbose
             --no-progress
+            --root-dir ${{ github.workspace }}
             --exclude "^https://linkedin\\.com"
             --exclude "^https://www\\.linkedin\\.com"
             --exclude "^https://cv\\.jurczak\\.site"
