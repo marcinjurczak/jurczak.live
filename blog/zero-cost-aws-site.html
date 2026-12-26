@@ -232,7 +232,9 @@
           users still get it, let CloudFront emit HSTS, <span class="text-ink">X-Content-Type-Options</span>,
           <span class="text-ink">X-Frame-Options</span>, and <span class="text-ink">Referrer-Policy</span> via
           the managed policy, and enforced the strict Content-Security-Policy directly in HTML
-          <span class="text-ink">&lt;meta&gt;</span> tags.
+          <span class="text-ink">&lt;meta&gt;</span> tags (while <span class="text-ink">X-Frame-Options</span>
+          from the managed policy handles clickjacking, since browsers ignore
+          <span class="text-ink">frame-ancestors</span> inside <span class="text-ink">&lt;meta&gt;</span> CSP).
         </p>
 
         <pre class="bg-bg border border-hairline rounded-[2px] p-4 text-[11px] leading-relaxed text-ink overflow-x-auto"><code>Browser (HTTPS/HTTP3)
@@ -485,7 +487,10 @@ misconfigurations:
             Pinned every GitHub Action across all workflows to full commit SHAs and added
             <span class="text-ink">.github/<wbr />workflows/<wbr />site-check.yml</span> to run
             <span class="text-ink">node --check</span>, XML validation on <span class="text-ink">sitemap.xml</span>,
-            a grep gate rejecting external CDN script hosts or inline click handlers, and
+            a Python validator rejecting external CDN script hosts, inline click handlers, inline
+            <span class="text-ink">&lt;style&gt;</span>/<span class="text-ink">&lt;script&gt;</span>
+            tags, or malformed JSON-LD across all root and <span class="text-ink">blog/*.html</span>
+            pages, and
             <span class="text-ink">lychee</span> link checking.
           </li>
         </ul>
@@ -553,7 +558,10 @@ function handler(event) {
           <span class="text-ink">/blog/</span>, <span class="text-ink">/blog/homelab</span>,
           <span class="text-ink">/v1.0/page</span>, <span class="text-ink">/assets/styles.css</span>,
           <span class="text-ink">/cv</span>, <span class="text-ink">/cv/</span>, and
-          <span class="text-ink">/CV</span> before Terraform ever touches CloudFront. Pair that with a dedicated TUI <span class="text-ink">404.html</span>
+          <span class="text-ink">/CV</span> before Terraform ever touches CloudFront. Checking only the final
+          path segment for a dot prevents dotted directories like <span class="text-ink">/v1.0/page</span>
+          from being misclassified as static files, while lowercasing handles <span class="text-ink">/CV</span>
+          cleanly. Pair that with a dedicated TUI <span class="text-ink">404.html</span>
           for actual missing paths (300s TTL in PR #6), and the whole site behaves like a proper web server
           with zero origin compute, zero static AWS keys, and a billing dashboard that stays flat at $0.00.
         </p>
