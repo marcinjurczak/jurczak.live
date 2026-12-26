@@ -238,8 +238,12 @@
           Both buckets enforce S3 Object Lock in
           <code class="bg-surface border border-hairline rounded-[2px] px-1.5 py-0.5 text-[0.82em] text-ink">GOVERNANCE</code>
           mode (14 days on cluster backups, 180 days on the cold tape archive to match Deep
-          Archive's minimum billing window). Even if a cluster backup key leaks, it cannot purge
-          locked object versions or tamper with bucket policies.
+          Archive's minimum billing window). I picked
+          <code class="bg-surface border border-hairline rounded-[2px] px-1.5 py-0.5 text-[0.82em] text-ink">GOVERNANCE</code>
+          over
+          <code class="bg-surface border border-hairline rounded-[2px] px-1.5 py-0.5 text-[0.82em] text-ink">COMPLIANCE</code>
+          so root-level break-glass cleanup stays possible while a compromised backup key still
+          cannot shorten retention, purge locked object versions, or tamper with bucket policies.
         </p>
       </section>
 
@@ -402,7 +406,7 @@
         </div>
 
         <p class="text-sm leading-relaxed text-muted">
-          An untested backup is just wishful thinking. Four alerts in
+          A backup job returning 200 OK only proves you are paying S3 to store bytes. Four alerts in
           <code class="bg-surface border border-hairline rounded-[2px] px-1.5 py-0.5 text-[0.82em] text-ink">backup-alerts.yaml</code>
           watch WAL archiving, CNPG backup jobs, Longhorn backup errors, and RecurringJob failures,
           wired straight to four CI-checked 03:00 runbooks
