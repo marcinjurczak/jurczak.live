@@ -21,7 +21,7 @@
   <meta property="og:title" content="Public-Repo Homelab Security Without Locking Yourself Out" />
   <meta
     property="og:description"
-    content="Multi-recipient SOPS, the 4-PR Zot registry saga, isolating self-hosted ARC runners, revoking CNPG SUPERUSER, Authentik ForwardAuth + Tailscale Split DNS, and kured-safe PDBs."
+    content="Multi-recipient SOPS, hardening Zot without breaking pulls or metrics, isolating self-hosted ARC runners, revoking CNPG SUPERUSER, Authentik ForwardAuth + Tailscale Split DNS, and kured-safe PDBs."
   />
   <meta property="og:image" content="https://jurczak.live/og-image.png" />
   <meta property="og:image:width" content="1200" />
@@ -33,7 +33,7 @@
   <meta name="twitter:title" content="Public-Repo Homelab Security Without Locking Yourself Out" />
   <meta
     name="twitter:description"
-    content="Multi-recipient SOPS, the 4-PR Zot registry saga, isolating self-hosted ARC runners, revoking CNPG SUPERUSER, Authentik ForwardAuth + Tailscale Split DNS, and kured-safe PDBs."
+    content="Multi-recipient SOPS, hardening Zot without breaking pulls or metrics, isolating self-hosted ARC runners, revoking CNPG SUPERUSER, Authentik ForwardAuth + Tailscale Split DNS, and kured-safe PDBs."
   />
   <meta name="twitter:image" content="https://jurczak.live/og-image.png" />
 
@@ -107,7 +107,7 @@
         >
           <span class="text-subtle group-hover:text-cyan text-xs">02</span>
           <span class="text-subtle">/</span>
-          <span>the 4-pr zot saga</span>
+          <span>zot registry hardening</span>
         </a>
         <a
           href="#arc-runners"
@@ -174,8 +174,7 @@
         </h1>
 
         <p class="mt-3 text-sm leading-relaxed text-muted">
-          Keeping your entire bare-metal k3s homelab in a public GitHub repository is a ruthless forcing
-          function: every default password, lazy <span class="text-ink">SUPERUSER</span> grant, and wide-open
+          Keeping your entire bare-metal k3s homelab in a public GitHub repository keeps you honest: every default password, lazy <span class="text-ink">SUPERUSER</span> grant, and wide-open
           ingress sits in plain sight. The real challenge is locking down every layer without crashing your
           registry, breaking SSO, or deadlocking 03:00 node reboots.
         </p>
@@ -189,7 +188,7 @@
           >
             [github.com/marcinjurczak/homelab &nearr;]
           </a>
-          <span class="text-subtle">PRs #72, #83, #87&ndash;#104, #117&ndash;#119, #154&ndash;#160, #175, #179</span>
+          <span class="text-subtle">SOPS + Age &middot; Zot &middot; Rootless ARC &middot; Authentik SSO &middot; kured</span>
         </div>
       </header>
 
@@ -211,7 +210,7 @@
           (<span class="text-ink">flux-cluster</span>, <span class="text-ink">pc</span>, and
           <span class="text-ink">macbook-air</span>). CI runs <span class="text-ink">scripts/check-sops.py</span>
           (verifying all 43 tracked Kubernetes <span class="text-ink">Secret</span> documents carry SOPS
-          metadata) alongside <span class="text-ink">gitleaks</span>. On the Flux sync side, PR #83 replaced an
+          metadata) alongside <span class="text-ink">gitleaks</span>. On the Flux sync side, I replaced an
           HTTPS PAT with a read-only SSH deploy key, raised fallback polling to 30 minutes (since pushes arrive
           over Cloudflare Tunnel webhooks), and added keyless Cosign verification to
           <span class="text-ink">OCIRepository/flux-operator</span>.
@@ -223,14 +222,14 @@
           <span class="text-ink">radarr</span>, <span class="text-ink">sonarr</span>,
           <span class="text-ink">lidarr</span>, and <span class="text-ink">qbittorrent</span>. That worked,
           but it let Tailscale clients connect directly to pods over plaintext HTTP, completely bypassing
-          Traefik TLS and Authentik ForwardAuth. In PRs #119 and #157, I ripped out those direct bypasses and
+          Traefik TLS and Authentik ForwardAuth. I ripped out those direct bypasses and
           switched to <span class="text-ink">Tailscale Split DNS</span>: advertising strictly three
           <span class="text-ink">/32</span> VIPs on <span class="text-ink">Connector/ts-pod-cidrs</span>
           (Traefik <span class="text-ink">.211/32</span> and Blocky HA DNS <span class="text-ink">.212/32</span>,
           <span class="text-ink">.213/32</span>) without exposing the rest of the home LAN.
         </p>
 
-        <pre class="bg-bg border border-hairline rounded-[2px] p-4 text-[11px] leading-relaxed text-ink overflow-x-auto"><code># infrastructure/configs/tailscale/connector.yaml (PR #157)
+        <pre class="bg-bg border border-hairline rounded-[2px] p-4 text-[11px] leading-relaxed text-ink overflow-x-auto"><code># infrastructure/configs/tailscale/connector.yaml
 apiVersion: tailscale.com/v1alpha1
 kind: Connector
 metadata:
@@ -246,24 +245,24 @@ spec:
       - "192.168.0.213/32"</code></pre>
       </section>
 
-      <!-- 02: THE 4-PR ZOT SAGA -->
+      <!-- 02: ZOT REGISTRY HARDENING -->
       <section
         id="zot-saga"
         class="tui-box relative border border-hairline rounded-[2px] px-6 py-7 md:px-8 md:py-8 scroll-mt-24 space-y-4"
       >
         <span class="tui-legend absolute -top-2.5 left-4 bg-bg px-2 text-xs text-cyan tracking-wide">
-          02 / the four-pr zot registry saga
+          02 / breaking my own oci registry (twice)
         </span>
 
         <p class="text-sm leading-relaxed text-ink/90">
           Nothing teaches security-versus-operability trade-offs faster than hardening an in-cluster OCI
           registry that every node depends on to pull images. Locking down my Zot pull-through cache took four
-          separate PRs and one self-inflicted outage:
+          iterations and two self-inflicted breaks:
         </p>
 
         <ul class="space-y-2 text-sm text-muted list-disc pl-5">
           <li>
-            <span class="text-ink font-semibold">PR #87 (the crash):</span> To block anonymous image pushes
+            <span class="text-ink font-semibold">Pass 1 (the crash):</span> To block anonymous image pushes
             (cache poisoning and PVC exhaustion) while preserving anonymous pulls, I added
             <span class="text-ink">http.accessControl</span> with both
             <span class="text-ink">anonymousPolicy: ["read"]</span> and
@@ -273,19 +272,19 @@ spec:
             (<span class="text-ink">htpasswd</span>, LDAP, OpenID, or mTLS) is configured.
           </li>
           <li>
-            <span class="text-ink font-semibold">PR #97 (the recovery):</span> Dropping
+            <span class="text-ink font-semibold">Pass 2 (the recovery):</span> Dropping
             <span class="text-ink">defaultPolicy</span> brought Zot right back up while keeping anonymous
             pushes blocked.
           </li>
           <li>
-            <span class="text-ink font-semibold">PR #124 (the 401 metrics break):</span> Once Prometheus
+            <span class="text-ink font-semibold">Pass 3 (the 401 metrics break):</span> Once Prometheus
             started scraping <span class="text-ink">/metrics</span>, Zot returned
             <span class="text-ink">401 Unauthorized</span> because <span class="text-ink">MetricsAuthzHandler</span>
             requires an explicit <span class="text-ink">metrics.anonymousPolicy: ["read"]</span> whenever
             <span class="text-ink">accessControl</span> is enabled.
           </li>
           <li>
-            <span class="text-ink font-semibold">PR #155 (proper layering):</span> Narrowed NodePort 30500
+            <span class="text-ink font-semibold">Pass 4 (proper layering):</span> Narrowed NodePort 30500
             ingress from <span class="text-ink">192.168.0.0/24</span> to the exact seven bare-metal node
             <span class="text-ink">/32</span> IPs plus each node's k3s/Flannel VTEP SNAT IP
             (<span class="text-ink">10.42.0.0/32</span> through <span class="text-ink">10.42.6.0/32</span>,
@@ -299,7 +298,7 @@ spec:
           </li>
         </ul>
 
-        <pre class="bg-bg border border-hairline rounded-[2px] p-4 text-[11px] leading-relaxed text-ink overflow-x-auto"><code># infrastructure/configs/zot/ingressroute.yaml (PR #155)
+        <pre class="bg-bg border border-hairline rounded-[2px] p-4 text-[11px] leading-relaxed text-ink overflow-x-auto"><code># infrastructure/configs/zot/ingressroute.yaml
 routes:
   - match: Host("zot.${CLUSTER_DOMAIN}") &amp;&amp; PathPrefix("/metrics")
     kind: Rule
@@ -323,8 +322,9 @@ routes:
 
         <p class="text-sm leading-relaxed text-ink/90">
           Running self-hosted GitHub Actions Runner Controller (ARC) pods inside your home LAN for a public
-          repository is a textbook footgun if you get the boundaries wrong, especially when they start out
-          with <span class="text-ink">privileged: true</span> Docker-in-Docker sidecars. One malicious fork PR
+          repository is an easy way to hand a malicious fork PR a pivot into your cluster API or local
+          network, especially when they start out with <span class="text-ink">privileged: true</span>
+          Docker-in-Docker sidecars. One malicious fork PR
           could pivot straight into your cluster API or LAN appliances.
         </p>
 
@@ -338,14 +338,14 @@ routes:
         </p>
 
         <p class="text-sm leading-relaxed text-muted">
-          Inside the cluster, hardening took three passes. First, PR #89 bounded the DinD sidecars and added a
+          Inside the cluster, hardening took three passes. First, I bounded the DinD sidecars and added a
           <span class="text-ink">nodeAffinity</span> <span class="text-ink">NotIn</span> rule keeping ARM64
-          runners off <span class="text-ink">rpi4-1</span> (4 GB RAM / 32 GB SD card). Then PR #91 asked the
+          runners off <span class="text-ink">rpi4-1</span> (4 GB RAM / 32 GB SD card). Then I asked the
           better question: why run privileged DinD on a public repo at all? Auditing every workflow showed only
-          Renovate touched Docker, so PR #91 ripped out the <span class="text-ink">dind</span> sidecars across
+          Renovate touched Docker, so I ripped out the <span class="text-ink">dind</span> sidecars across
           both x64 and arm64 scale sets (Renovate now runs directly on Node 24 via
-          <span class="text-ink">npm ci --ignore-scripts</span>). Finally, PR #104 and follow-up
-          security-context hardening locked both runner sets down to PSA <span class="text-ink">restricted</span>:
+          <span class="text-ink">npm ci --ignore-scripts</span>). With DinD gone, both runner sets dropped
+          straight to PSA <span class="text-ink">restricted</span>:
           <span class="text-ink">runAsNonRoot: true</span>,
           <span class="text-ink">allowPrivilegeEscalation: false</span>,
           <span class="text-ink">capabilities.drop: [ALL]</span>,
@@ -355,7 +355,7 @@ routes:
           Tailscale CGNAT, and link-local ranges:
         </p>
 
-        <pre class="bg-bg border border-hairline rounded-[2px] p-4 text-[11px] leading-relaxed text-ink overflow-x-auto"><code># infrastructure/platform/arc-runners/networkpolicy.yaml (PR #104)
+        <pre class="bg-bg border border-hairline rounded-[2px] p-4 text-[11px] leading-relaxed text-ink overflow-x-auto"><code># infrastructure/platform/arc-runners/networkpolicy.yaml
 policyTypes: [Ingress, Egress]
 ingress: []
 egress:
@@ -402,30 +402,29 @@ egress:
           Once the network edges were contained, I went hunting for unnecessary runtime privileges inside
           workloads and databases. Two CloudNativePG clusters (<span class="text-ink">authentik-postgres</span>
           and <span class="text-ink">immich-postgres</span>) had been running with PostgreSQL
-          <span class="text-ink">SUPERUSER</span> privileges left over from initial extension setup. PR #102
-          revoked <span class="text-ink">SUPERUSER</span> on both (after confirming Immich's
+          <span class="text-ink">SUPERUSER</span> privileges left over from initial extension setup. I revoked <span class="text-ink">SUPERUSER</span> on both (after confirming Immich's
           <span class="text-ink">vchord</span>, <span class="text-ink">cube</span>, and
           <span class="text-ink">earthdistance</span> extensions were already installed, since creating new C
           extensions requires <span class="text-ink">SUPERUSER</span> while querying them does not) and scaled
-          <span class="text-ink">authentik-postgres</span> to two HA instances. PRs #118 and #155 enforced
+          <span class="text-ink">authentik-postgres</span> to two HA instances. I also enforced
           <span class="text-ink">sslmode=require</span> on client database connections and locked down Loki's
           ruler API.
         </p>
 
         <p class="text-sm leading-relaxed text-muted">
-          Across workloads, PR #100 stripped <span class="text-ink">privileged: true</span> and
-          <span class="text-ink">SYS_ADMIN</span> from Jellyfin, disabled RustFS's chart-default nginx Ingress,
-          and moved Gotify's admin password into SOPS. PR #175 added pod-level
+          Default Helm charts are also surprisingly generous with permissions if you never inspect the rendered
+          manifests. Auditing them let me strip <span class="text-ink">privileged: true</span> and
+          <span class="text-ink">SYS_ADMIN</span> from Jellyfin, disable RustFS's chart-default nginx Ingress,
+          move Gotify's admin password into SOPS, and add pod-level
           <span class="text-ink">seccompProfile.type: RuntimeDefault</span> to
           <span class="text-ink">intel-gpu-plugin</span>, bringing open <span class="text-ink">trivy-config</span>
           Code Scanning alerts down to zero.
         </p>
 
         <p class="text-sm leading-relaxed text-muted">
-          On identity, enabling Authentik OIDC and Traefik ForwardAuth (PRs #72 and #119) put SSO in front of
+          On identity, enabling Authentik OIDC and Traefik ForwardAuth put SSO in front of
           all eight media <span class="text-ink">IngressRoute</span>s and RustFS, but left a subtle gap: eight
-          OIDC apps had no group bindings, meaning any enrolled user could log into admin tools. PR #160 closed
-          that gap with invite-only enrollment into a deny-by-default <span class="text-ink">invited-users</span>
+          OIDC apps had no group bindings, meaning any enrolled user could log into admin tools. I closed that gap with invite-only enrollment into a deny-by-default <span class="text-ink">invited-users</span>
           group, explicit per-app <span class="text-ink">PolicyBinding</span>s (locking
           <span class="text-ink">qui</span> and <span class="text-ink">zot</span> to
           <span class="text-ink">authentik Admins</span>, and shareable apps to per-app groups), plus a
@@ -451,7 +450,7 @@ egress:
         </p>
 
         <p class="text-sm leading-relaxed text-muted">
-          In <span class="text-ink">ansible/</span> (PR #117), I enabled
+          In <span class="text-ink">ansible/</span>, I enabled
           <span class="text-ink">host_key_checking = True</span>, removed
           <span class="text-ink">-o UserKnownHostsFile=/dev/null</span>, and applied non-disruptive kernel
           and ICMP hardening sysctls (<span class="text-ink">accept_redirects=0</span>,
@@ -462,14 +461,14 @@ egress:
         </p>
 
         <p class="text-sm leading-relaxed text-muted">
-          Automated kernel reboots were trickier. In PR #154, I wired <span class="text-ink">kured</span> to a
+          Automated kernel reboots were trickier. I wired <span class="text-ink">kured</span> to a
           Prometheus alert interlock (blocking reboots if any real alert is firing), restricted reboots to
           <span class="text-ink">03:00</span>&ndash;<span class="text-ink">05:00 Europe/Warsaw</span> with a
           300-second drain grace period, and allowed <span class="text-ink">kured</span> through the monitoring
           NetworkPolicy on TCP 9090:
         </p>
 
-        <pre class="bg-bg border border-hairline rounded-[2px] p-4 text-[11px] leading-relaxed text-ink overflow-x-auto"><code># infrastructure/controllers/kured/release.yaml (PR #154)
+        <pre class="bg-bg border border-hairline rounded-[2px] p-4 text-[11px] leading-relaxed text-ink overflow-x-auto"><code># infrastructure/controllers/kured/release.yaml
 configuration:
   prometheusUrl: http://prometheus-operated.monitoring.svc.cluster.local:9090
   alertFilterRegexp: "^(Watchdog|InfoInhibitor|etcdHighCommitDurations)$"
@@ -479,7 +478,7 @@ configuration:
   drainGracePeriod: "300"</code></pre>
 
         <p class="text-sm leading-relaxed text-muted">
-          Then the 34-namespace NetworkPolicy and PDB audit (PRs #102 and #179) caught three subtle drain and
+          Then the 34-namespace NetworkPolicy and PDB audit caught three subtle drain and
           isolation bugs that would have bitten overnight:
         </p>
 
@@ -513,10 +512,9 @@ configuration:
         </div>
 
         <p class="text-sm leading-relaxed text-muted">
-          That last pgAdmin catch is a good summary of the whole security effort: in Kubernetes, NetworkPolicies
-          are additive, PDBs can stall your own patching, and access-control configs can quietly break
-          Prometheus. Hardening a public homelab is less about flipping a single "secure" switch and more about
-          verifying every boundary against real traffic, real drains, and real CI gates.
+          That pgAdmin catch sums up the whole effort. In Kubernetes, NetworkPolicies are additive, PDBs can
+          deadlock your own patching, and access-control configs can break Prometheus overnight. Security only
+          counts once you verify it against live traffic, real node drains, and CI gates.
         </p>
       </section>
 
