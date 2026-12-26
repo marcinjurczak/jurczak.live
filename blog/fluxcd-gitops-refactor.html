@@ -26,6 +26,7 @@
   <meta property="og:image" content="https://jurczak.live/og-image.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Surviving a Live GitOps Refactor: FluxCD Wave DAGs, CRD Wars, and Why Auto-Rollback Hurts - jurczak.live" />
 
   <!-- Twitter Card -->
   <meta name="twitter:card" content="summary_large_image" />
@@ -42,13 +43,16 @@
       "@context": "https://schema.org",
       "@type": "BlogPosting",
       "headline": "Surviving a Live GitOps Refactor: FluxCD Wave DAGs, CRD Wars, and Why Auto-Rollback Hurts",
+      "description": "Splitting a flat FluxCD homelab repo into parallel reconciliation waves on a live 7-node k3s cluster without pruning stateful databases, fighting k3s CRD ownership, and disabling automatic Helm rollbacks.",
       "author": {
         "@type": "Person",
         "name": "Marcin Jurczak",
         "url": "https://jurczak.live/"
       },
       "datePublished": "2026-12-26",
+      "dateModified": "2026-12-26",
       "url": "https://jurczak.live/blog/fluxcd-gitops-refactor",
+      "mainEntityOfPage": "https://jurczak.live/blog/fluxcd-gitops-refactor",
       "image": "https://jurczak.live/og-image.png"
     }
   </script>
@@ -83,7 +87,7 @@
           Site Reliability Engineer
         </p>
         <p class="mt-3 text-xs text-subtle">
-          Dec 2026 &middot; ~8 min read
+          Dec 2026 &middot; ~6 min read
         </p>
       </header>
 
@@ -256,16 +260,16 @@
 
         <pre class="bg-bg border border-hairline rounded-[2px] p-4 text-[11px] leading-relaxed text-ink overflow-x-auto"><code>bootstrap
   └── infra-sources (HelmRepository &amp; OCIRepository)
-        ├── infra-network ──────► infra-gateway       (MetalLB pools, TLS, Blocky, Traefik, cloudflared)
-        ├── infra-storage ──┬───► infra-observability (kube-prometheus-stack, Loki, Alloy, RustFS)
-        │                   └───► infra-platform      (Authentik + CNPG, Zot, ARC runners, pgAdmin)
-        └── infra-controllers ──┘                     (flux-system, arc-systems, intel-gpu, k6, kured)
+        ├── infra-network     ──► infra-gateway       (MetalLB, Traefik)
+        ├── infra-storage     ─┬► infra-observability (Prom, Loki, Alloy)
+        │                      └► infra-platform      (Authentik, Zot, ARC)
+        └── infra-controllers ──┘                     (flux, k6, kured)
                                         │
                                         ▼
-                                  infra-configs       (ZERO HelmReleases: IngressRoutes, Monitors, Rules)
+                                  infra-configs       (ZERO HelmReleases)
                                         │
                                         ▼
-                                      apps            (User workloads + OIDC-dependent Gatus &amp; Gotify)</code></pre>
+                                      apps            (apps, Gatus, Gotify)</code></pre>
 
         <p class="text-sm leading-relaxed text-muted">
           Notice why <span class="text-ink">apps/gatus</span> and <span class="text-ink">apps/gotify</span>
@@ -299,18 +303,20 @@
         </p>
 
         <pre class="bg-bg border border-hairline rounded-[2px] p-4 text-[11px] leading-relaxed text-ink overflow-x-auto"><code># Phase 1 (PR #107 for infra, PR #109 for apps):
-# 1. Suspend the shrinking Kustomization so it cannot reconcile with stale prune=true
+# 1. Suspend the shrinking Kustomization (avoids stale prune=true)
 flux suspend ks apps -n flux-system
 
-# 2. Merge Phase 1 (sets spec.prune: false on the shrinking Kustomization), reconcile root
+# 2. Merge Phase 1 (spec.prune: false), then reconcile root
 flux reconcile ks flux-system --with-source
-kubectl -n flux-system get ks apps -o custom-columns=NAME:.metadata.name,PRUNE:.spec.prune,SUSPEND:.spec.suspend
+kubectl -n flux-system get ks apps \
+  -o custom-columns=NAME:.metadata.name,PRUNE:.spec.prune,\
+SUSPEND:.spec.suspend
 
-# 3. Resume and confirm all waves adopt ownership cleanly (READY=True, zero broken pods)
+# 3. Resume and verify all waves adopt ownership (READY=True)
 flux resume ks apps -n flux-system
 flux get ks -n flux-system
 
-# Phase 2 (PR #108 / PR #110): 2-line follow-up PR flipping spec.prune: true back on</code></pre>
+# Phase 2 (PR #108 / #110): flip spec.prune: true back on</code></pre>
 
         <p class="text-sm leading-relaxed text-muted">
           In PR #183, I cleaned up the last bit of wave duplication by extracting the shared 57-line Flux
@@ -353,10 +359,15 @@ flux get ks -n flux-system
           <span class="text-ink">helm uninstall</span> job.
         </p>
 
-        <pre class="bg-bg border border-hairline rounded-[2px] p-4 text-[11px] leading-relaxed text-ink overflow-x-auto"><code># 1. Strip k3s objectset ownership annotations BEFORE touching the manifest file
-for crd in bfdprofiles.metallb.io bgpadvertisements.metallb.io bgppeers.metallb.io \
-           communities.metallb.io ipaddresspools.metallb.io l2advertisements.metallb.io \
-           servicel2statuses.metallb.io; do
+        <pre class="bg-bg border border-hairline rounded-[2px] p-4 text-[11px] leading-relaxed text-ink overflow-x-auto"><code># 1. Strip k3s objectset annotations BEFORE touching the manifest file
+for crd in \
+  bfdprofiles.metallb.io \
+  bgpadvertisements.metallb.io \
+  bgppeers.metallb.io \
+  communities.metallb.io \
+  ipaddresspools.metallb.io \
+  l2advertisements.metallb.io \
+  servicel2statuses.metallb.io; do
   kubectl annotate crd "$crd" \
     objectset.rio.cattle.io/applied- objectset.rio.cattle.io/id- \
     objectset.rio.cattle.io/owner-gvk- objectset.rio.cattle.io/owner-name- \
@@ -364,7 +375,7 @@ for crd in bfdprofiles.metallb.io bgpadvertisements.metallb.io bgppeers.metallb.
   kubectl label crd "$crd" objectset.rio.cattle.io/hash-
 done
 
-# 2. Strip HelmChart finalizer so k3s never triggers helm uninstall on VolumeSnapshot CRDs
+# 2. Strip finalizer so k3s skips helm uninstall on VolumeSnapshot CRDs
 kubectl patch helmchart snapshot-controller-crd -n kube-system \
   --type=merge -p '{"metadata":{"finalizers":[]}}'
 kubectl delete helmchart snapshot-controller-crd -n kube-system</code></pre>
@@ -453,9 +464,13 @@ spec:
           from sneaking into <span class="text-ink">infrastructure/configs</span>.
         </p>
 
-        <pre class="bg-bg border border-hairline rounded-[2px] p-4 text-[11px] leading-relaxed text-ink overflow-x-auto"><code># scripts/validate.sh: fail fast if a CRD consumer lands in a foundation wave
+        <pre class="bg-bg border border-hairline rounded-[2px] p-4 text-[11px] leading-relaxed text-ink overflow-x-auto"><code># scripts/validate.sh: fail if a CRD consumer lands in a foundation wave
 validate_foundation_waves() {
-  for dir in infrastructure/sources infrastructure/network infrastructure/storage infrastructure/controllers; do
+  for dir in \
+    infrastructure/sources \
+    infrastructure/network \
+    infrastructure/storage \
+    infrastructure/controllers; do
     bad="$(kustomize build "${root_dir}/${dir}" "${kustomize_flags[@]}" \
       | yq -N 'select(.apiVersion != "v1" and .apiVersion != "apps/v1"
         and .apiVersion != "batch/v1" and .apiVersion != "policy/v1"
@@ -463,7 +478,10 @@ validate_foundation_waves() {
         and .apiVersion != "networking.k8s.io/v1"
         and (.apiVersion | test("^.*\\.fluxcd\\.io/") | not))
         | .apiVersion + "/" + .kind + "/" + .metadata.name')"
-    [[ -z "${bad}" ]] || { echo "ERROR - Forbidden CR in ${dir}: ${bad}" >&amp;2; exit 1; }
+    if [[ -n "${bad}" ]]; then
+      echo "ERROR - Forbidden CR in ${dir}: ${bad}" >&amp;2
+      exit 1
+    fi
   done
 }</code></pre>
 
@@ -491,8 +509,9 @@ validate_foundation_waves() {
       <!-- Footer -->
       <footer class="pt-6 border-t border-hairline flex flex-wrap items-center justify-between gap-4 text-xs text-muted">
         <span>Marcin Jurczak &middot; Gda&#324;sk, Poland</span>
-        <div class="flex items-center gap-4">
+        <div class="flex flex-wrap items-center gap-4">
           <a href="/" class="hover:text-cyan transition-colors">[cd ~ / home]</a>
+          <a href="/blog/homelab" class="hover:text-cyan transition-colors">[overview: 7-node homelab]</a>
           <a href="https://cv.jurczak.site/" target="_blank" rel="noopener noreferrer" class="hover:text-cyan transition-colors">[cv &nearr;]</a>
           <a href="https://github.com/marcinjurczak/homelab" target="_blank" rel="noopener noreferrer" class="hover:text-cyan transition-colors">[homelab &nearr;]</a>
         </div>
