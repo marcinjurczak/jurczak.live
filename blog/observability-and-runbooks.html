@@ -26,6 +26,7 @@
   <meta property="og:image" content="https://jurczak.live/og-image.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Who Watches the Watchmen at 03:00? Auditing Homelab Blind Spots and CI-Enforced Runbooks - jurczak.live" />
 
   <!-- Twitter Card -->
   <meta name="twitter:card" content="summary_large_image" />
@@ -42,13 +43,16 @@
       "@context": "https://schema.org",
       "@type": "BlogPosting",
       "headline": "Who Watches the Watchmen at 03:00? Auditing Homelab Blind Spots and CI-Enforced Runbooks",
+      "description": "Auditing a live Prometheus, Grafana, Loki, Alloy, and Gatus stack in k3s: duplicate scrapes, NetworkPolicy blind spots, Watchdog deadman switch pitfalls, NVMe SMART alerts, and 16 CI-verified 03:00 runbooks.",
       "author": {
         "@type": "Person",
         "name": "Marcin Jurczak",
         "url": "https://jurczak.live/"
       },
       "datePublished": "2026-12-26",
+      "dateModified": "2026-12-26",
       "url": "https://jurczak.live/blog/observability-and-runbooks",
+      "mainEntityOfPage": "https://jurczak.live/blog/observability-and-runbooks",
       "image": "https://jurczak.live/og-image.png"
     }
   </script>
@@ -83,7 +87,7 @@
           Site Reliability Engineer
         </p>
         <p class="mt-3 text-xs text-subtle">
-          Dec 2026 &middot; ~8 min read
+          Dec 2026 &middot; ~6 min read
         </p>
       </header>
 
@@ -225,7 +229,9 @@ kubeScheduler:
     metricRelabelings:
       - action: drop
         sourceLabels: [__name__]
-        regex: "(apiserver|etcd|workqueue|kubeproxy|kubelet|controller_runtime|rest_client_request_duration_seconds_bucket)_.*"</code></pre>
+        regex: "(apiserver|etcd|workqueue|kubeproxy|kubelet|\
+          controller_runtime|\
+          rest_client_request_duration_seconds_bucket)_.*"</code></pre>
 
         <p class="text-sm leading-relaxed text-muted">
           <span class="text-ink font-semibold">NetworkPolicies and selectors quietly dropping metrics:</span>
@@ -288,9 +294,11 @@ kubeScheduler:
         </p>
 
         <pre class="bg-bg border border-hairline rounded-[2px] p-4 text-[11px] leading-relaxed text-ink overflow-x-auto"><code>Prometheus (Watchdog always firing)
-  ──► Alertmanager (route: alertname="Watchdog", repeat_interval: 5m)
-        ──► POST http://gatus.gatus.svc.cluster.local/api/v1/endpoints/monitoring_prometheus-watchdog/external?success=true
-              │  (Bearer token from /etc/alertmanager/secrets/alertmanager-watchdog-secret/token)
+  ──► Alertmanager (alertname="Watchdog", repeat_interval: 5m)
+        ──► POST http://gatus.gatus.svc.cluster.local/api/v1/endpoints/\
+monitoring_prometheus-watchdog/external?success=true
+              │  Bearer token:
+              │ /etc/alertmanager/secrets/alertmanager-watchdog-secret/token
               ▼
         Gatus external endpoint (heartbeat.interval: 15m)
           └── Missing heartbeat &gt; 15m ──► Gotify + Discord deadman alert</code></pre>
@@ -342,21 +350,33 @@ kubeScheduler:
           expression directly against live Prometheus:
         </p>
 
-        <pre class="bg-bg border border-hairline rounded-[2px] p-4 text-[11px] leading-relaxed text-ink overflow-x-auto"><code># infrastructure/configs/kube-prometheus-stack/platform-alerts.yaml (PR #176)
+        <pre class="bg-bg border border-hairline rounded-[2px] p-4 text-[11px] leading-relaxed text-ink overflow-x-auto"><code># .../kube-prometheus-stack/platform-alerts.yaml (PR #176)
 - alert: LonghornNVMeWearHigh
-  expr: max by (node, disk) (longhorn_disk_health_attribute_raw{attribute="PercentageUsed"}) &gt;= 85
+  expr: &gt;-
+    max by (node, disk) (
+      longhorn_disk_health_attribute_raw{attribute="PercentageUsed"}
+    ) &gt;= 85
   for: 1h
   labels: { severity: warning }
 
 - alert: LonghornNVMeSpareLow
-  expr: min by (node, disk) (longhorn_disk_health_attribute_raw{attribute="AvailableSpare"}) &lt; 80
+  expr: &gt;-
+    min by (node, disk) (
+      longhorn_disk_health_attribute_raw{attribute="AvailableSpare"}
+    ) &lt; 80
   for: 30m
   labels: { severity: warning }
 
 - alert: LonghornNVMeCriticalHealth
   expr: &gt;-
-    (max by (node, disk, attribute) (longhorn_disk_health_attribute_raw{attribute=~"MediaErrors|CriticalWarning"}) &gt; 0)
-    or (min by (node, disk, attribute) (longhorn_disk_health_attribute_raw{attribute="AvailableSpare"}) &lt;= 20)
+    (max by (node, disk, attribute) (
+      longhorn_disk_health_attribute_raw{
+        attribute=~"MediaErrors|CriticalWarning"
+      }
+    ) &gt; 0)
+    or (min by (node, disk, attribute) (
+      longhorn_disk_health_attribute_raw{attribute="AvailableSpare"}
+    ) &lt;= 20)
   for: 10m
   labels: { severity: critical }</code></pre>
 
@@ -469,18 +489,26 @@ kubeScheduler:
           <span class="text-ink">runbooks/**</span> into <span class="text-ink">.github/workflows/test.yaml</span>.
         </p>
 
-        <pre class="bg-bg border border-hairline rounded-[2px] p-4 text-[11px] leading-relaxed text-ink overflow-x-auto"><code># scripts/validate.sh (PR #169): enforce alert-to-runbook parity &amp; freshness
+        <pre class="bg-bg border border-hairline rounded-[2px] p-4 text-[11px] leading-relaxed text-ink overflow-x-auto"><code># scripts/validate.sh (PR #169): alert-to-runbook parity &amp; freshness
 while IFS='|' read -r alert_name url; do
   rel_path="${url#"https://github.com/marcinjurczak/homelab/blob/main/"}"
-  [[ -f "${root_dir}/${rel_path}" ]] || { echo "ERROR - Missing runbook: ${rel_path}" >&amp;2; failed=1; continue; }
+  if [[ ! -f "${root_dir}/${rel_path}" ]]; then
+    echo "ERROR - Missing runbook: ${rel_path}" >&amp;2
+    failed=1
+    continue
+  fi
   if ! grep -Fq "${alert_name}" "${root_dir}/${rel_path}"; then
-    echo "ERROR - Alert ${alert_name} is not documented in ${rel_path}" >&amp;2
+    echo "ERROR - Alert ${alert_name} missing in ${rel_path}" >&amp;2
     failed=1
   fi
-done &lt; &lt;(yq -N 'select(.kind == "PrometheusRule") | .spec.groups[].rules[]
-  | select(.alert != null) | .alert + "|" + (.annotations.runbook_url // "")' "${alert_dir}"/*.yaml)
+done &lt; &lt;(
+  yq -N 'select(.kind == "PrometheusRule") | .spec.groups[].rules[]
+    | select(.alert != null)
+    | .alert + "|" + (.annotations.runbook_url // "")' \
+    "${alert_dir}"/*.yaml
+)
 
-# Every runbook must be indexed in runbooks/README.md and carry a Last verified date
+# Require runbooks/README.md index + Last verified date
 grep -Eq '^\*\*Last verified\*\*: [0-9]{4}-[0-9]{2}-[0-9]{2}' "${file}"</code></pre>
 
         <p class="text-sm leading-relaxed text-muted">
@@ -504,8 +532,9 @@ grep -Eq '^\*\*Last verified\*\*: [0-9]{4}-[0-9]{2}-[0-9]{2}' "${file}"</code></
       <!-- Footer -->
       <footer class="pt-6 border-t border-hairline flex flex-wrap items-center justify-between gap-4 text-xs text-muted">
         <span>Marcin Jurczak &middot; Gda&#324;sk, Poland</span>
-        <div class="flex items-center gap-4">
+        <div class="flex flex-wrap items-center gap-4">
           <a href="/" class="hover:text-cyan transition-colors">[cd ~ / home]</a>
+          <a href="/blog/homelab" class="hover:text-cyan transition-colors">[overview: 7-node homelab]</a>
           <a href="https://cv.jurczak.site/" target="_blank" rel="noopener noreferrer" class="hover:text-cyan transition-colors">[cv &nearr;]</a>
           <a href="https://github.com/marcinjurczak/homelab" target="_blank" rel="noopener noreferrer" class="hover:text-cyan transition-colors">[homelab &nearr;]</a>
         </div>
