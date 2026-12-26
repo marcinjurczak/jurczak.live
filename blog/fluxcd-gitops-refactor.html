@@ -384,8 +384,10 @@ kubectl delete helmchart snapshot-controller-crd -n kube-system</code></pre>
           Once decoupled, I added <span class="text-ink">metallb-crds.yaml</span> to the
           <span class="text-ink">.skip</span> touch loop in <span class="text-ink">ansible/update_nodes.yml</span>
           right alongside <span class="text-ink">coredns.yaml</span> and
-          <span class="text-ink">rke2-snapshots.yaml</span>, moved the old manifest off
-          <span class="text-ink">minipc-1..3</span>, and ran <span class="text-ink">flux reconcile helmrelease --force</span>.
+          <span class="text-ink">rke2-snapshots.yaml</span> (k3s refuses to re-apply any bundled manifest
+          with a sibling <span class="text-ink">.skip</span> file during upgrades), moved the old manifest off
+          <span class="text-ink">minipc-1..3</span>, and ran
+          <span class="text-ink">flux reconcile helmrelease metallb -n metallb-system --force</span>.
           Flux is now the single owner of those CRDs across every k3s upgrade.
         </p>
       </section>
@@ -439,7 +441,9 @@ spec:
           Transient image pull or migration hiccups self-heal on retry; real regressions stay cleanly
           <span class="text-ink">Ready=False</span> and fire <span class="text-ink">FluxReconciliationFailure</span>
           (PR #78) so I can fix forward in Git or run <span class="text-ink">helm rollback</span> manually
-          only after checking the schema.
+          only after checking the schema. Setting <span class="text-ink">cleanupOnFail: true</span> only
+          tidies newly created resources from a failed release attempt without running
+          <span class="text-ink">helm rollback</span> against the previous version.
         </p>
       </section>
 
