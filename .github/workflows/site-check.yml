@@ -38,14 +38,81 @@ jobs:
           node --check assets/app.js
           node --check infra/functions/url-rewrite.js
 
-      - name: Validate compiled CSS, XML sitemap, and strict CSP hygiene
+      - name: Test CloudFront Function (url-rewrite.js)
+        run: |
+          node -e '
+            const assert = require("assert");
+            const fs = require("fs");
+            const vm = require("vm");
+            const code = fs.readFileSync("infra/functions/url-rewrite.js", "utf8");
+            const ctx = {};
+            vm.runInNewContext(code, ctx);
+            const run = (uri) => ctx.handler({ request: { uri } });
+            assert.strictEqual(run("/").uri, "/index.html");
+            assert.strictEqual(run("/blog/").uri, "/blog/index.html");
+            assert.strictEqual(run("/blog/homelab").uri, "/blog/homelab.html");
+            assert.strictEqual(run("/v1.0/page").uri, "/v1.0/page.html");
+            assert.strictEqual(run("/assets/styles.css").uri, "/assets/styles.css");
+            for (const cv of ["/cv", "/cv/", "/CV"]) {
+              const res = run(cv);
+              assert.strictEqual(res.statusCode, 302);
+              assert.strictEqual(res.headers.location.value, "https://cv.jurczak.site/");
+            }
+            console.log("All 8 url-rewrite.js assertions passed.");
+          '
+
+      - name: Validate compiled CSS, XML sitemap, JSON-LD, and strict CSP hygiene
         run: |
           test -s assets/styles.css
-          python3 -c "import xml.etree.ElementTree as ET; ET.parse('sitemap.xml')"
-          if grep -rnE "cdn\.tailwindcss\.com|unpkg\.com|onclick=" index.html 404.html; then
-            echo "::error::Found prohibited CDN script or inline event handler violating strict CSP"
-            exit 1
-          fi
+          python3 - <<'PY'
+          import glob, json, re, sys
+          import xml.etree.ElementTree as ET
+
+          ET.parse("sitemap.xml")
+          files = ["index.html", "404.html"] + sorted(glob.glob("blog/*.html"))
+          errors = []
+
+          for path in files:
+              with open(path, encoding="utf-8") as f:
+                  html = f.read()
+
+              for token, label in [
+                  ("cdn.tailwindcss.com", "Tailwind Play CDN"),
+                  ("unpkg.com", "unpkg CDN"),
+                  ("onclick=", "inline onclick handler"),
+              ]:
+                  if token in html:
+                      errors.append(f"{path}: prohibited {label} ({token})")
+
+              if re.search(r"<style\b", html, re.I):
+                  errors.append(f"{path}: prohibited inline <style> tag")
+
+              for m in re.finditer(r"<script\b([^>]*)>(.*?)</script>", html, re.I | re.S):
+                  attrs, body = m.group(1), m.group(2)
+                  if re.search(r"""type\s*=\s*["']application/ld\+json["']""", attrs, re.I):
+                      try:
+                          json.loads(body)
+                      except Exception as exc:
+                          errors.append(f"{path}: invalid JSON-LD ({exc})")
+                  elif not re.search(r"""\bsrc\s*=""", attrs, re.I):
+                      errors.append(f"{path}: prohibited inline executable <script> tag")
+
+          if errors:
+              for err in errors:
+                  print(f"::error::{err}")
+              sys.exit(1)
+
+          print(f"Validated CSS, sitemap.xml, JSON-LD, and strict CSP across: {', '.join(files)}")
+          PY
+
+      - name: Collect files for link check
+        id: lychee-files
+        run: |
+          files="index.html 404.html README.md infra/README.md"
+          for f in blog/*.html; do
+            [ -f "$f" ] && files="$files $f"
+          done
+          echo "files=$files" >> "$GITHUB_OUTPUT"
 
       - name: Check external links (lychee)
         uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2
@@ -60,5 +127,5 @@ jobs:
             --exclude "^https://jurczak\\.live/og-image\\.png$"
             --exclude "^https://jurczak\\.live/sitemap\\.xml$"
             --exclude "^https://www\\.credly\\.com"
-            index.html 404.html README.md
+            ${{ steps.lychee-files.outputs.files }}
           fail: true

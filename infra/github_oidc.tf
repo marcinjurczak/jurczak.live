@@ -76,6 +76,7 @@ data "aws_iam_policy_document" "github_deploy_permissions" {
       "${aws_s3_bucket.site.arn}/robots.txt",
       "${aws_s3_bucket.site.arn}/sitemap.xml",
       "${aws_s3_bucket.site.arn}/assets/*",
+      "${aws_s3_bucket.site.arn}/blog/*",
     ]
   }
 
@@ -200,7 +201,7 @@ data "aws_iam_policy_document" "github_terraform_plan_permissions" {
       "cloudfront:GetFunction",
     ]
     resources = [
-      "arn:aws:cloudfront::${data.aws_caller_identity.current.account_id}:function/*",
+      "arn:aws:cloudfront::${data.aws_caller_identity.current.account_id}:function/${var.project_name}-*",
     ]
   }
 

@@ -12,6 +12,7 @@ on:
       - "sitemap.xml"
       - "assets/styles.css"
       - "assets/app.js"
+      - "blog/**"
       - ".github/workflows/deploy.yml"
   workflow_dispatch:
 
@@ -89,6 +90,13 @@ jobs:
           aws s3 cp assets/app.js "s3://${S3_BUCKET_NAME}/assets/app.js" \
             --content-type "application/javascript; charset=utf-8" \
             --cache-control "public, max-age=3600, s-maxage=31536000, must-revalidate"
+
+          for file in blog/*.html; do
+            [ -f "$file" ] || continue
+            aws s3 cp "$file" "s3://${S3_BUCKET_NAME}/${file}" \
+              --content-type "text/html; charset=utf-8" \
+              --cache-control "public, max-age=300, s-maxage=31536000, must-revalidate"
+          done
         env:
           S3_BUCKET_NAME: ${{ secrets.S3_BUCKET_NAME }}
 

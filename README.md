@@ -72,8 +72,8 @@ All GitHub Actions are pinned by full commit SHA.
 
 | Workflow | Trigger | Purpose |
 | --- | --- | --- |
-| [`deploy.yml`](./.github/workflows/deploy.yml) | Push to `main` (static assets) / manual | Uploads static assets (`index.html`, `404.html`, `og-image.png`, `robots.txt`, `sitemap.xml`, `assets/*`) to S3 and invalidates CloudFront (`/*`) via keyless OIDC |
-| [`site-check.yml`](./.github/workflows/site-check.yml) | PR / push (site assets & CF Function) | Verifies JS syntax (`node --check`), compiled CSS, `sitemap.xml`, strict CSP hygiene, and external links (`lychee`) |
+| [`deploy.yml`](./.github/workflows/deploy.yml) | Push to `main` (static assets) / manual | Uploads static assets (`index.html`, `404.html`, `og-image.png`, `robots.txt`, `sitemap.xml`, `assets/*`, `blog/*`) to S3 and invalidates CloudFront (`/*`) via keyless OIDC |
+| [`site-check.yml`](./.github/workflows/site-check.yml) | PR / push (site assets & CF Function) | Verifies JS syntax (`node --check`), `url-rewrite.js` unit tests, compiled CSS, `sitemap.xml`, JSON-LD, strict CSP hygiene (incl. `blog/*.html`), and links (`lychee`) |
 | [`terraform-validate.yml`](./.github/workflows/terraform-validate.yml) | PR / push (`infra/**`) | Runs `terraform fmt -check`, `terraform validate` (`-lockfile=readonly`), and Trivy IaC scan (`HIGH,CRITICAL`) |
 | [`terraform-plan.yml`](./.github/workflows/terraform-plan.yml) | Same-repo PR (`infra/**`), Mondays `08:00 UTC`, manual | Runs read-only `terraform plan -lock=false` (sanitized PR comments + drift alerts); `apply` stays manual via AWS SSO |
 

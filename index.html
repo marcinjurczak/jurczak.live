@@ -7,10 +7,10 @@
     http-equiv="Content-Security-Policy"
     content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'"
   />
-  <title>Marcin Jurczak — Site Reliability &amp; DevOps Engineer</title>
+  <title>Marcin Jurczak - Site Reliability &amp; DevOps Engineer</title>
   <meta
     name="description"
-    content="Marcin Jurczak — Site Reliability &amp; DevOps Engineer in Gdańsk, Poland. AWS, Terraform, Ansible, Kubernetes, FluxCD GitOps, CI/CD, and observability."
+    content="Marcin Jurczak - Site Reliability &amp; DevOps Engineer in Gdańsk, Poland. AWS, Terraform, Ansible, Kubernetes, FluxCD GitOps, CI/CD, and observability."
   />
   <link rel="canonical" href="https://jurczak.live/" />
 
@@ -18,26 +18,26 @@
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="jurczak.live" />
   <meta property="og:url" content="https://jurczak.live/" />
-  <meta property="og:title" content="Marcin Jurczak — Site Reliability &amp; DevOps Engineer" />
+  <meta property="og:title" content="Marcin Jurczak - Site Reliability &amp; DevOps Engineer" />
   <meta
     property="og:description"
-    content="AWS, Terraform, Kubernetes (FluxCD GitOps), CI/CD platforms, and production observability — Gdańsk, Poland."
+    content="AWS, Terraform, Kubernetes (FluxCD GitOps), CI/CD platforms, and production observability - Gdańsk, Poland."
   />
   <meta property="og:image" content="https://jurczak.live/og-image.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
-  <meta property="og:image:alt" content="Marcin Jurczak — Site Reliability &amp; DevOps Engineer (jurczak.live)" />
+  <meta property="og:image:alt" content="Marcin Jurczak - Site Reliability &amp; DevOps Engineer (jurczak.live)" />
 
   <!-- Twitter / X Card -->
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Marcin Jurczak — Site Reliability &amp; DevOps Engineer" />
+  <meta name="twitter:title" content="Marcin Jurczak - Site Reliability &amp; DevOps Engineer" />
   <meta
     name="twitter:description"
     content="AWS, Terraform, Kubernetes (FluxCD GitOps), CI/CD platforms, and production observability."
   />
   <meta name="twitter:image" content="https://jurczak.live/og-image.png" />
 
-  <!-- Structured Data (JSON-LD — non-executable metadata, allowed under strict CSP) -->
+  <!-- Structured Data (JSON-LD - non-executable metadata, allowed under strict CSP) -->
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -331,13 +331,14 @@
               id="homelab-inspect-btn"
               data-partial="/partials/project/homelab"
               data-target="#homelab-details"
+              aria-expanded="false"
               class="text-muted hover:text-lavender transition-colors cursor-pointer"
             >
               [inspect]
             </button>
           </div>
 
-          <!-- HTMX Target for Architecture Summary -->
+          <!-- Partial Target for Architecture Summary -->
           <div id="homelab-details" class="empty:hidden"></div>
         </article>
 
@@ -379,13 +380,14 @@
               id="portfolio-infra-inspect-btn"
               data-partial="/partials/project/jurczak-live"
               data-target="#portfolio-infra-details"
+              aria-expanded="false"
               class="text-muted hover:text-lavender transition-colors cursor-pointer"
             >
               [inspect]
             </button>
           </div>
 
-          <!-- HTMX Target for AWS Architecture Summary -->
+          <!-- Partial Target for AWS Architecture Summary -->
           <div id="portfolio-infra-details" class="empty:hidden"></div>
         </article>
 
@@ -495,7 +497,7 @@
           stack
         </span>
 
-        <!-- HTMX Category Filter Bar -->
+        <!-- Stack Category Filter Bar -->
         <div
           id="stack-filters"
           role="tablist"
@@ -507,6 +509,7 @@
             data-cat="all"
             data-partial="/partials/stack?cat=all"
             data-target="#stack-content"
+            aria-pressed="true"
             class="stack-filter text-cyan cursor-pointer transition-colors"
           >[all]</button>
           <button
@@ -514,6 +517,7 @@
             data-cat="cloud"
             data-partial="/partials/stack?cat=cloud"
             data-target="#stack-content"
+            aria-pressed="false"
             class="stack-filter text-muted hover:text-ink cursor-pointer transition-colors"
           >[cloud]</button>
           <button
@@ -521,6 +525,7 @@
             data-cat="containers"
             data-partial="/partials/stack?cat=containers"
             data-target="#stack-content"
+            aria-pressed="false"
             class="stack-filter text-muted hover:text-ink cursor-pointer transition-colors"
           >[containers]</button>
           <button
@@ -528,6 +533,7 @@
             data-cat="cicd"
             data-partial="/partials/stack?cat=cicd"
             data-target="#stack-content"
+            aria-pressed="false"
             class="stack-filter text-muted hover:text-ink cursor-pointer transition-colors"
           >[ci/cd]</button>
           <button
@@ -535,6 +541,7 @@
             data-cat="observability"
             data-partial="/partials/stack?cat=observability"
             data-target="#stack-content"
+            aria-pressed="false"
             class="stack-filter text-muted hover:text-ink cursor-pointer transition-colors"
           >[observability]</button>
           <button
@@ -542,6 +549,7 @@
             data-cat="security"
             data-partial="/partials/stack?cat=security"
             data-target="#stack-content"
+            aria-pressed="false"
             class="stack-filter text-muted hover:text-ink cursor-pointer transition-colors"
           >[security]</button>
           <button
@@ -549,6 +557,7 @@
             data-cat="networking"
             data-partial="/partials/stack?cat=networking"
             data-target="#stack-content"
+            aria-pressed="false"
             class="stack-filter text-muted hover:text-ink cursor-pointer transition-colors"
           >[networking]</button>
           <button
@@ -556,6 +565,7 @@
             data-cat="programming"
             data-partial="/partials/stack?cat=programming"
             data-target="#stack-content"
+            aria-pressed="false"
             class="stack-filter text-muted hover:text-ink cursor-pointer transition-colors"
           >[programming]</button>
           <button
@@ -563,11 +573,12 @@
             data-cat="linux"
             data-partial="/partials/stack?cat=linux"
             data-target="#stack-content"
+            aria-pressed="false"
             class="stack-filter text-muted hover:text-ink cursor-pointer transition-colors"
           >[linux]</button>
         </div>
 
-        <!-- HTMX Target: High-level Overview (`[all]`) or Granular Category Breakdown -->
+        <!-- Partial Target: High-level Overview ([all]) or Granular Category Breakdown -->
         <div id="stack-content" class="space-y-3.5 text-sm">
           <!-- Initial rendered state (`[all]`: high-level keywords) -->
           <div class="grid grid-cols-1 sm:grid-cols-[190px_1fr] gap-1 sm:gap-4 items-baseline">
