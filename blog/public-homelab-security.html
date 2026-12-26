@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="en" class="dark scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'"
+  />
+  <title>Public-Repo Homelab Security Without Locking Yourself Out - Marcin Jurczak</title>
+  <meta
+    name="description"
+    content="Hardening a public bare-metal k3s GitOps repository with SOPS + Age, Zot registry accessControl, isolated ARC DinD runners, non-SUPERUSER CNPG, Authentik SSO + LDAP, Tailscale Split DNS, and kured-safe PDBs."
+  />
+  <link rel="canonical" href="https://jurczak.live/blog/public-homelab-security" />
+
+  <!-- OpenGraph / Social Card -->
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="jurczak.live" />
+  <meta property="og:url" content="https://jurczak.live/blog/public-homelab-security" />
+  <meta property="og:title" content="Public-Repo Homelab Security Without Locking Yourself Out" />
+  <meta
+    property="og:description"
+    content="Multi-recipient SOPS, the 4-PR Zot registry saga, isolating self-hosted ARC runners, revoking CNPG SUPERUSER, Authentik ForwardAuth + Tailscale Split DNS, and kured-safe PDBs."
+  />
+  <meta property="og:image" content="https://jurczak.live/og-image.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Public-Repo Homelab Security Without Locking Yourself Out" />
+  <meta
+    name="twitter:description"
+    content="Multi-recipient SOPS, the 4-PR Zot registry saga, isolating self-hosted ARC runners, revoking CNPG SUPERUSER, Authentik ForwardAuth + Tailscale Split DNS, and kured-safe PDBs."
+  />
+  <meta name="twitter:image" content="https://jurczak.live/og-image.png" />
+
+  <!-- BlogPosting JSON-LD -->
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "BlogPosting",
+      "headline": "Public-Repo Homelab Security Without Locking Yourself Out",
+      "author": {
+        "@type": "Person",
+        "name": "Marcin Jurczak",
+        "url": "https://jurczak.live/"
+      },
+      "datePublished": "2026-12-26",
+      "url": "https://jurczak.live/blog/public-homelab-security",
+      "image": "https://jurczak.live/og-image.png"
+    }
+  </script>
+
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="/assets/styles.css" />
+</head>
+<body class="bg-bg text-ink min-h-screen selection:bg-cyan/20 selection:text-cyan">
+
+  <!-- Main Centered Asymmetric Two-Column Container -->
+  <div class="max-w-5xl mx-auto px-6 py-14 md:py-24 flex flex-col md:flex-row gap-12 md:gap-16">
+
+    <!-- LEFT COLUMN: Back Link, Post Meta, Sticky Section TOC -->
+    <aside class="w-full md:w-64 md:sticky md:top-24 self-start shrink-0">
+      <header>
+        <a
+          href="/"
+          class="inline-flex items-center gap-2 text-xs text-muted hover:text-cyan transition-colors"
+        >
+          <span>[&larr; jurczak.live]</span>
+        </a>
+        <p class="mt-5 text-base font-bold tracking-tight text-ink">
+          Marcin Jurczak
+        </p>
+        <p class="mt-1 text-xs text-muted">
+          Site Reliability Engineer
+        </p>
+        <p class="mt-3 text-xs text-subtle">
+          Dec 2026 &middot; ~8 min read
+        </p>
+      </header>
+
+      <!-- Vertical Table of Contents -->
+      <nav aria-label="Article sections" class="mt-10 space-y-2.5 text-sm">
+        <a
+          href="#public-git-zero-ports"
+          class="group flex items-center gap-3 text-muted hover:text-ink transition-colors duration-150"
+        >
+          <span class="text-cyan text-xs">01</span>
+          <span class="text-subtle">/</span>
+          <span>sops &amp; zero open ports</span>
+        </a>
+        <a
+          href="#zot-saga"
+          class="group flex items-center gap-3 text-muted hover:text-ink transition-colors duration-150"
+        >
+          <span class="text-subtle group-hover:text-cyan text-xs">02</span>
+          <span class="text-subtle">/</span>
+          <span>the 4-pr zot saga</span>
+        </a>
+        <a
+          href="#arc-runners"
+          class="group flex items-center gap-3 text-muted hover:text-ink transition-colors duration-150"
+        >
+          <span class="text-subtle group-hover:text-cyan text-xs">03</span>
+          <span class="text-subtle">/</span>
+          <span>isolating arc runners</span>
+        </a>
+        <a
+          href="#least-privilege"
+          class="group flex items-center gap-3 text-muted hover:text-ink transition-colors duration-150"
+        >
+          <span class="text-subtle group-hover:text-cyan text-xs">04</span>
+          <span class="text-subtle">/</span>
+          <span>postgres &amp; authentik sso</span>
+        </a>
+        <a
+          href="#no-lockouts"
+          class="group flex items-center gap-3 text-muted hover:text-ink transition-colors duration-150"
+        >
+          <span class="text-subtle group-hover:text-cyan text-xs">05</span>
+          <span class="text-subtle">/</span>
+          <span>ssh, kured &amp; pdbs</span>
+        </a>
+      </nav>
+
+      <!-- Quick External Links -->
+      <div class="mt-10 pt-6 border-t border-hairline/60 flex flex-col gap-2 text-xs text-muted">
+        <a
+          href="https://github.com/marcinjurczak/homelab"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="hover:text-cyan transition-colors"
+        >
+          [repo: homelab &nearr;]
+        </a>
+        <a
+          href="https://github.com/marcinjurczak/homelab/blob/main/.sops.yaml"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="hover:text-cyan transition-colors"
+        >
+          [.sops.yaml &nearr;]
+        </a>
+      </div>
+    </aside>
+
+    <!-- RIGHT COLUMN: Article Header & Focused TUI Sections -->
+    <main class="flex-1 min-w-0 space-y-10">
+
+      <!-- ARTICLE HEADER -->
+      <header class="tui-box is-focused border border-hairline rounded-[2px] px-6 py-7 md:px-8 md:py-8 bg-surface/60">
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <span class="text-cyan">[security]</span>
+          <span class="text-lavender">[sops]</span>
+          <span class="text-cyan">[authentik]</span>
+          <span class="text-lavender">[networkpolicy]</span>
+          <span class="text-subtle ml-auto">2026-12-26</span>
+        </div>
+
+        <h1 class="mt-4 text-xl md:text-2xl font-bold tracking-tight text-ink leading-snug">
+          Public-Repo Homelab Security Without Locking Yourself Out
+        </h1>
+
+        <p class="mt-3 text-sm leading-relaxed text-muted">
+          Keeping your entire bare-metal k3s homelab in a public GitHub repository is a ruthless forcing
+          function: every default password, lazy <span class="text-ink">SUPERUSER</span> grant, and wide-open
+          ingress sits in plain sight. The real challenge is locking down every layer without crashing your
+          registry, breaking SSO, or deadlocking 03:00 node reboots.
+        </p>
+
+        <div class="mt-5 pt-4 border-t border-hairline flex flex-wrap items-center gap-x-5 gap-y-2 text-xs">
+          <a
+            href="https://github.com/marcinjurczak/homelab"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="text-ink hover:text-cyan transition-colors"
+          >
+            [github.com/marcinjurczak/homelab &nearr;]
+          </a>
+          <span class="text-subtle">PRs #72, #83, #87&ndash;#104, #117&ndash;#119, #154&ndash;#160, #175, #179</span>
+        </div>
+      </header>
+
+      <!-- TODO(marcin): Optional 1-2 sentence personal note on why you chose to keep marcinjurczak/homelab public instead of hiding it in a private repo. -->
+
+      <!-- 01: SOPS & ZERO OPEN PORTS -->
+      <section
+        id="public-git-zero-ports"
+        class="tui-box relative border border-hairline rounded-[2px] px-6 py-7 md:px-8 md:py-8 scroll-mt-24 space-y-4"
+      >
+        <span class="tui-legend absolute -top-2.5 left-4 bg-bg px-2 text-xs text-cyan tracking-wide">
+          01 / public git, multi-recipient sops &amp; zero open ports
+        </span>
+
+        <p class="text-sm leading-relaxed text-ink/90">
+          Security in a public GitOps repo starts with two rules: plaintext credentials never touch Git, and
+          the home router opens zero inbound ports. For secrets, <span class="text-ink">.sops.yaml</span>
+          encrypts <span class="text-ink">^(data|stringData)$</span> with Age across three explicit recipients
+          (<span class="text-ink">flux-cluster</span>, <span class="text-ink">pc</span>, and
+          <span class="text-ink">macbook-air</span>). CI runs <span class="text-ink">scripts/check-sops.py</span>
+          (verifying all 43 tracked Kubernetes <span class="text-ink">Secret</span> documents carry SOPS
+          metadata) alongside <span class="text-ink">gitleaks</span>. On the Flux sync side, PR #83 replaced an
+          HTTPS PAT with a read-only SSH deploy key, raised fallback polling to 30 minutes (since pushes arrive
+          over Cloudflare Tunnel webhooks), and added keyless Cosign verification to
+          <span class="text-ink">OCIRepository/flux-operator</span>.
+        </p>
+
+        <p class="text-sm leading-relaxed text-muted">
+          Remote access had a sneakier hole. Earlier on, I had slapped
+          <span class="text-ink">tailscale.com/expose: "true"</span> onto services like
+          <span class="text-ink">radarr</span>, <span class="text-ink">sonarr</span>,
+          <span class="text-ink">lidarr</span>, and <span class="text-ink">qbittorrent</span>. That worked,
+          but it let Tailscale clients connect directly to pods over plaintext HTTP, completely bypassing
+          Traefik TLS and Authentik ForwardAuth. In PRs #119 and #157, I ripped out those direct bypasses and
+          switched to <span class="text-ink">Tailscale Split DNS</span>: advertising strictly three
+          <span class="text-ink">/32</span> VIPs on <span class="text-ink">Connector/ts-pod-cidrs</span>
+          (Traefik <span class="text-ink">.211/32</span> and Blocky HA DNS <span class="text-ink">.212/32</span>,
+          <span class="text-ink">.213/32</span>) without exposing the rest of the home LAN.
+        </p>
+
+        <pre class="bg-bg border border-hairline rounded-[2px] p-4 text-[11px] leading-relaxed text-ink overflow-x-auto"><code># infrastructure/configs/tailscale/connector.yaml (PR #157)
+apiVersion: tailscale.com/v1alpha1
+kind: Connector
+metadata:
+  name: ts-pod-cidrs
+spec:
+  replicas: 2
+  subnetRouter:
+    advertiseRoutes:
+      - "10.40.0.0/14"
+      # Expose only Traefik VIP + Blocky DNS VIPs for Split DNS (HTTPS + ForwardAuth)
+      - "192.168.0.211/32"
+      - "192.168.0.212/32"
+      - "192.168.0.213/32"</code></pre>
+      </section>
+
+      <!-- 02: THE 4-PR ZOT SAGA -->
+      <section
+        id="zot-saga"
+        class="tui-box relative border border-hairline rounded-[2px] px-6 py-7 md:px-8 md:py-8 scroll-mt-24 space-y-4"
+      >
+        <span class="tui-legend absolute -top-2.5 left-4 bg-bg px-2 text-xs text-cyan tracking-wide">
+          02 / the four-pr zot registry saga
+        </span>
+
+        <p class="text-sm leading-relaxed text-ink/90">
+          Nothing teaches security-versus-operability trade-offs faster than hardening an in-cluster OCI
+          registry that every node depends on to pull images. Locking down my Zot pull-through cache took four
+          separate PRs and one self-inflicted outage:
+        </p>
+
+        <ul class="space-y-2 text-sm text-muted list-disc pl-5">
+          <li>
+            <span class="text-ink font-semibold">PR #87 (the crash):</span> To block anonymous image pushes
+            (cache poisoning and PVC exhaustion) while preserving anonymous pulls, I added
+            <span class="text-ink">http.accessControl</span> with both
+            <span class="text-ink">anonymousPolicy: ["read"]</span> and
+            <span class="text-ink">defaultPolicy: ["read"]</span>. Result: instant
+            <span class="text-ink">zot-0</span> <span class="text-ink">CrashLoopBackOff</span>. Zot v2.1.23
+            refuses <span class="text-ink">defaultPolicy</span> unless an auth backend
+            (<span class="text-ink">htpasswd</span>, LDAP, OpenID, or mTLS) is configured.
+          </li>
+          <li>
+            <span class="text-ink font-semibold">PR #97 (the recovery):</span> Dropping
+            <span class="text-ink">defaultPolicy</span> brought Zot right back up while keeping anonymous
+            pushes blocked.
+          </li>
+          <li>
+            <span class="text-ink font-semibold">PR #124 (the 401 metrics break):</span> Once Prometheus
+            started scraping <span class="text-ink">/metrics</span>, Zot returned
+            <span class="text-ink">401 Unauthorized</span> because <span class="text-ink">MetricsAuthzHandler</span>
+            requires an explicit <span class="text-ink">metrics.anonymousPolicy: ["read"]</span> whenever
+            <span class="text-ink">accessControl</span> is enabled.
+          </li>
+          <li>
+            <span class="text-ink font-semibold">PR #155 (proper layering):</span> Narrowed NodePort 30500
+            ingress from <span class="text-ink">192.168.0.0/24</span> to the exact seven bare-metal node
+            <span class="text-ink">/32</span> IPs plus each node's k3s/Flannel VTEP SNAT IP
+            (<span class="text-ink">10.42.0.0/32</span> through <span class="text-ink">10.42.6.0/32</span>,
+            since cross-node NodePort traffic arrives SNAT'd from <span class="text-ink">flannel.1</span>!),
+            blocked external <span class="text-ink">https:/<wbr />/<wbr />zot.&lt;domain&gt;/<wbr />metrics</span> via Traefik
+            <span class="text-ink">Middleware/zot-deny-metrics</span> while keeping internal ClusterIP scrapes
+            alive, added a dedicated read-only <span class="text-ink">puller</span> htpasswd account for
+            private <span class="text-ink">homelab/**</span> images, and promoted <span class="text-ink">zot</span>
+            to Pod Security Admission <span class="text-ink">enforce: restricted</span>.
+          </li>
+        </ul>
+
+        <pre class="bg-bg border border-hairline rounded-[2px] p-4 text-[11px] leading-relaxed text-ink overflow-x-auto"><code># infrastructure/configs/zot/ingressroute.yaml (PR #155)
+routes:
+  - match: Host("zot.${CLUSTER_DOMAIN}") &amp;&amp; PathPrefix("/metrics")
+    kind: Rule
+    priority: 100
+    middlewares:
+      - name: zot-deny-metrics
+        namespace: zot
+    services:
+      - name: zot
+        port: 5000</code></pre>
+      </section>
+
+      <!-- 03: ISOLATING ARC RUNNERS -->
+      <section
+        id="arc-runners"
+        class="tui-box relative border border-hairline rounded-[2px] px-6 py-7 md:px-8 md:py-8 scroll-mt-24 space-y-4"
+      >
+        <span class="tui-legend absolute -top-2.5 left-4 bg-bg px-2 text-xs text-cyan tracking-wide">
+          03 / containing self-hosted arc runners
+        </span>
+
+        <p class="text-sm leading-relaxed text-ink/90">
+          Running self-hosted GitHub Actions Runner Controller (ARC) Docker-in-Docker pods inside your home LAN
+          for a public repository is a textbook footgun if you get the boundaries wrong. One malicious fork PR
+          could pivot straight into your cluster API or LAN appliances.
+        </p>
+
+        <p class="text-sm leading-relaxed text-muted">
+          The first layer is GitHub itself: enabling <span class="text-ink">Require approval for all outside
+          collaborators</span> is the actual trust boundary before any fork workflow executes, backed up by
+          routing expressions in <span class="text-ink">.github/<wbr />workflows/<wbr />{lint,<wbr />test}.yaml</span> that send
+          fork PRs to <span class="text-ink">ubuntu-latest</span> instead of
+          <span class="text-ink">self-hosted</span> (while <span class="text-ink">e2e.yaml</span> and
+          <span class="text-ink">trivy.yaml</span> stay on <span class="text-ink">ubuntu-latest</span>).
+        </p>
+
+        <p class="text-sm leading-relaxed text-muted">
+          Inside the cluster, PRs #89 and #104 wrapped the runner pods in defense in depth:
+          <span class="text-ink">automountServiceAccountToken: false</span> (zero Kubernetes API token mounted),
+          strict resource limits (<span class="text-ink">dind</span> capped at 2Gi RAM / 8Gi ephemeral storage,
+          <span class="text-ink">runner</span> at 1Gi / 4Gi, inner Docker <span class="text-ink">json-file</span>
+          logs rotated at 10m x 3), a <span class="text-ink">nodeAffinity</span> <span class="text-ink">NotIn</span>
+          rule keeping ARM64 runners off <span class="text-ink">rpi4-1</span> (4 GB RAM / 32 GB SD card), and an
+          egress <span class="text-ink">NetworkPolicy</span> that blocks all RFC1918, Tailscale CGNAT, and
+          link-local ranges:
+        </p>
+
+        <pre class="bg-bg border border-hairline rounded-[2px] p-4 text-[11px] leading-relaxed text-ink overflow-x-auto"><code># infrastructure/platform/arc-runners/networkpolicy.yaml (PR #104)
+policyTypes: [Ingress, Egress]
+ingress: []
+egress:
+  - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } },
+           podSelector: { matchLabels: { k8s-app: kube-dns } } }]
+    ports: [{ protocol: UDP, port: 53 }, { protocol: TCP, port: 53 }]
+  - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: zot } } }]
+    ports: [{ protocol: TCP, port: 5000 }]
+  - to:
+      - ipBlock:
+          cidr: 0.0.0.0/0
+          except: [10.0.0.0/8, 100.64.0.0/10, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16]
+    ports: [{ protocol: TCP, port: 443 }, { protocol: TCP, port: 80 }]</code></pre>
+      </section>
+
+      <!-- 04: POSTGRES & AUTHENTIK SSO -->
+      <section
+        id="least-privilege"
+        class="tui-box relative border border-hairline rounded-[2px] px-6 py-7 md:px-8 md:py-8 scroll-mt-24 space-y-4"
+      >
+        <span class="tui-legend absolute -top-2.5 left-4 bg-bg px-2 text-xs text-cyan tracking-wide">
+          04 / least privilege from postgres to sso
+        </span>
+
+        <p class="text-sm leading-relaxed text-ink/90">
+          Once the network edges were contained, I went hunting for unnecessary runtime privileges inside
+          workloads and databases. Two CloudNativePG clusters (<span class="text-ink">authentik-postgres</span>
+          and <span class="text-ink">immich-postgres</span>) had been running with PostgreSQL
+          <span class="text-ink">SUPERUSER</span> privileges left over from initial extension setup. PR #102
+          revoked <span class="text-ink">SUPERUSER</span> on both (after confirming Immich's
+          <span class="text-ink">vchord</span>, <span class="text-ink">cube</span>, and
+          <span class="text-ink">earthdistance</span> extensions were already installed) and scaled
+          <span class="text-ink">authentik-postgres</span> to two HA instances. PRs #118 and #155 enforced
+          <span class="text-ink">sslmode=require</span> on client database connections and locked down Loki's
+          ruler API.
+        </p>
+
+        <p class="text-sm leading-relaxed text-muted">
+          Across workloads, PR #100 stripped <span class="text-ink">privileged: true</span> and
+          <span class="text-ink">SYS_ADMIN</span> from Jellyfin, disabled RustFS's chart-default nginx Ingress,
+          and moved Gotify's admin password into SOPS. PR #175 added pod-level
+          <span class="text-ink">seccompProfile.type: RuntimeDefault</span> to
+          <span class="text-ink">intel-gpu-plugin</span>, bringing open <span class="text-ink">trivy-config</span>
+          Code Scanning alerts down to zero.
+        </p>
+
+        <p class="text-sm leading-relaxed text-muted">
+          On identity, enabling Authentik OIDC and Traefik ForwardAuth (PRs #72 and #119) put SSO in front of
+          all eight media <span class="text-ink">IngressRoute</span>s and RustFS, but left a subtle gap: eight
+          OIDC apps had no group bindings, meaning any enrolled user could log into admin tools. PR #160 closed
+          that gap with invite-only enrollment into a deny-by-default <span class="text-ink">invited-users</span>
+          group, explicit per-app <span class="text-ink">PolicyBinding</span>s (locking
+          <span class="text-ink">qui</span> and <span class="text-ink">zot</span> to
+          <span class="text-ink">authentik Admins</span>, and shareable apps to per-app groups), plus a
+          Kubernetes-managed Authentik LDAP Outpost so Jellyfin authenticates against the same directory.
+        </p>
+
+        <!-- TODO(marcin): Optional 1-sentence note on testing the Jellyfin LDAP outpost or Authentik ForwardAuth login flow for the first time. -->
+      </section>
+
+      <!-- 05: SSH, KURED & PDBS -->
+      <section
+        id="no-lockouts"
+        class="tui-box relative border border-hairline rounded-[2px] px-6 py-7 md:px-8 md:py-8 scroll-mt-24 space-y-4"
+      >
+        <span class="tui-legend absolute -top-2.5 left-4 bg-bg px-2 text-xs text-cyan tracking-wide">
+          05 / hardening without self-inflicted lockouts
+        </span>
+
+        <p class="text-sm leading-relaxed text-ink/90">
+          Aggressive security settings have a nasty habit of colliding with routine maintenance at the worst
+          possible time. Two areas forced careful trade-offs: host SSH/sysctls and automated overnight reboots
+          with <span class="text-ink">kured</span>.
+        </p>
+
+        <p class="text-sm leading-relaxed text-muted">
+          In <span class="text-ink">ansible/</span> (PR #117), I enabled
+          <span class="text-ink">host_key_checking = True</span>, removed
+          <span class="text-ink">-o UserKnownHostsFile=/dev/null</span>, and applied non-disruptive kernel
+          and ICMP hardening sysctls (<span class="text-ink">accept_redirects=0</span>,
+          <span class="text-ink">send_redirects=0</span>, <span class="text-ink">kptr_restrict=1</span>,
+          <span class="text-ink">dmesg_restrict=1</span>) while carefully leaving IP forwarding and
+          <span class="text-ink">accept_ra</span> untouched so k3s networking stayed intact, paired with a
+          lockout-safe SSH policy for LAN nodes.
+        </p>
+
+        <p class="text-sm leading-relaxed text-muted">
+          Automated kernel reboots were trickier. In PR #154, I wired <span class="text-ink">kured</span> to a
+          Prometheus alert interlock (blocking reboots if any real alert is firing), restricted reboots to
+          <span class="text-ink">03:00</span>&ndash;<span class="text-ink">05:00 Europe/Warsaw</span> with a
+          300-second drain grace period, and allowed <span class="text-ink">kured</span> through the monitoring
+          NetworkPolicy on TCP 9090:
+        </p>
+
+        <pre class="bg-bg border border-hairline rounded-[2px] p-4 text-[11px] leading-relaxed text-ink overflow-x-auto"><code># infrastructure/controllers/kured/release.yaml (PR #154)
+configuration:
+  prometheusUrl: http://prometheus-operated.monitoring.svc.cluster.local:9090
+  alertFilterRegexp: "^(Watchdog|InfoInhibitor|etcdHighCommitDurations)$"
+  timeZone: Europe/Warsaw
+  startTime: "03:00"
+  endTime: "05:00"
+  drainGracePeriod: "300"</code></pre>
+
+        <p class="text-sm leading-relaxed text-muted">
+          Then the 34-namespace NetworkPolicy and PDB audit (PRs #102 and #179) caught three subtle drain and
+          isolation bugs that would have bitten overnight:
+        </p>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs border-collapse">
+            <thead>
+              <tr class="border-b border-hairline text-muted">
+                <th class="py-2 pr-4 font-semibold">Component</th>
+                <th class="py-2 pr-4 font-semibold">Hidden Failure Mode</th>
+                <th class="py-2 font-semibold">Fix Applied</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-hairline/60 text-muted">
+              <tr>
+                <td class="py-2 pr-4 text-ink">1-instance CNPG clusters</td>
+                <td class="py-2 pr-4">Default PDB sets <span class="text-ink">minAvailable: 1</span> (0 disruptions allowed), deadlocking <span class="text-ink">kured</span> drains</td>
+                <td class="py-2">Explicit <span class="text-ink">enablePDB: false</span> on all single-instance CNPG clusters</td>
+              </tr>
+              <tr>
+                <td class="py-2 pr-4 text-ink">HA Traefik / CoreDNS / Longhorn</td>
+                <td class="py-2 pr-4">PDB without <span class="text-ink">AlwaysAllow</span> stalls drains if one replica is already unhealthy</td>
+                <td class="py-2">Set <span class="text-ink">unhealthyPodEvictionPolicy: AlwaysAllow</span> on multi-replica PDBs</td>
+              </tr>
+              <tr>
+                <td class="py-2 pr-4 text-ink">pgAdmin Helm chart</td>
+                <td class="py-2 pr-4">Chart shipped an open default <span class="text-ink">NetworkPolicy</span> that OR-unioned past custom isolation</td>
+                <td class="py-2">Set <span class="text-ink">networkPolicy.enabled: false</span> in chart values</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p class="text-sm leading-relaxed text-muted">
+          That last pgAdmin catch is a good summary of the whole security effort: in Kubernetes, NetworkPolicies
+          are additive, PDBs can stall your own patching, and access-control configs can quietly break
+          Prometheus. Hardening a public homelab is less about flipping a single "secure" switch and more about
+          verifying every boundary against real traffic, real drains, and real CI gates.
+        </p>
+      </section>
+
+      <!-- Footer -->
+      <footer class="pt-6 border-t border-hairline flex flex-wrap items-center justify-between gap-4 text-xs text-muted">
+        <span>Marcin Jurczak &middot; Gda&#324;sk, Poland</span>
+        <div class="flex items-center gap-4">
+          <a href="/" class="hover:text-cyan transition-colors">[cd ~ / home]</a>
+          <a href="https://cv.jurczak.site/" target="_blank" rel="noopener noreferrer" class="hover:text-cyan transition-colors">[cv &nearr;]</a>
+          <a href="https://github.com/marcinjurczak/homelab" target="_blank" rel="noopener noreferrer" class="hover:text-cyan transition-colors">[homelab &nearr;]</a>
+        </div>
+      </footer>
+    </main>
+  </div>
+</body>
+</html>
