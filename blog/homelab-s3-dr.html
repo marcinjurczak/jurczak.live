@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="en" class="dark scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'"
+  />
+  <title>Zero-Trust AWS S3 Disaster Recovery for a Bare-Metal k3s Homelab - Marcin Jurczak</title>
+  <meta
+    name="description"
+    content="Four prefix-locked IAM users, S3 Object Lock, CloudNativePG Barman Cloud PITR, opt-in Longhorn tiers, rolling etcd snapshots, and append-only Glacier Deep Archive for ~$1-$2/month."
+  />
+  <link rel="canonical" href="https://jurczak.live/blog/homelab-s3-dr" />
+
+  <!-- OpenGraph / Social Card -->
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="jurczak.live" />
+  <meta property="og:url" content="https://jurczak.live/blog/homelab-s3-dr" />
+  <meta property="og:title" content="Zero-Trust AWS S3 Disaster Recovery for a Bare-Metal k3s Homelab" />
+  <meta
+    property="og:description"
+    content="Four prefix-locked IAM users, S3 Object Lock, CNPG PITR, opt-in Longhorn tiers, rolling etcd snapshots, and append-only Glacier Deep Archive for ~$1-$2/month."
+  />
+  <meta property="og:image" content="https://jurczak.live/og-image.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Zero-Trust AWS S3 Disaster Recovery for a Bare-Metal k3s Homelab - jurczak.live" />
+
+  <!-- Twitter / X Card -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Zero-Trust AWS S3 Disaster Recovery for a Bare-Metal k3s Homelab" />
+  <meta
+    name="twitter:description"
+    content="Four prefix-locked IAM users, S3 Object Lock, CNPG PITR, opt-in Longhorn tiers, rolling etcd snapshots, and append-only Glacier Deep Archive."
+  />
+  <meta name="twitter:image" content="https://jurczak.live/og-image.png" />
+
+  <!-- Structured Data (BlogPosting JSON-LD) -->
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "BlogPosting",
+      "headline": "Zero-Trust AWS S3 Disaster Recovery for a Bare-Metal k3s Homelab",
+      "description": "Four prefix-locked IAM users, S3 Object Lock, CloudNativePG Barman Cloud PITR, opt-in Longhorn tiers, rolling etcd snapshots, and append-only Glacier Deep Archive for ~$1-$2/month.",
+      "author": {
+        "@type": "Person",
+        "name": "Marcin Jurczak",
+        "url": "https://jurczak.live/"
+      },
+      "datePublished": "2026-12-25",
+      "dateModified": "2026-12-26",
+      "url": "https://jurczak.live/blog/homelab-s3-dr",
+      "mainEntityOfPage": "https://jurczak.live/blog/homelab-s3-dr",
+      "image": "https://jurczak.live/og-image.png"
+    }
+  </script>
+
+  <!-- Terminal SVG Favicon -->
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+
+  <!-- JetBrains Mono from Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- Precompiled Tailwind CSS (strict CSP, zero runtime CDN compiler) -->
+  <link rel="stylesheet" href="/assets/styles.css" />
+</head>
+<body class="bg-bg text-ink min-h-screen selection:bg-cyan/20 selection:text-cyan">
+
+  <!-- Main Centered Asymmetric Two-Column Container -->
+  <div class="max-w-5xl mx-auto px-6 py-14 md:py-24 flex flex-col md:flex-row gap-12 md:gap-16">
+
+    <!-- LEFT COLUMN: Back Link, Post Meta, Sticky Section TOC -->
+    <aside class="w-full md:w-64 md:sticky md:top-24 self-start shrink-0">
+      <header>
+        <a
+          href="/"
+          class="inline-flex items-center gap-2 text-xs text-muted hover:text-cyan transition-colors"
+        >
+          <span>[← jurczak.live]</span>
+        </a>
+        <p class="mt-5 text-base font-bold tracking-tight text-ink">
+          Marcin Jurczak
+        </p>
+        <p class="mt-1 text-xs text-muted">
+          Site Reliability Engineer
+        </p>
+        <p class="mt-3 text-xs text-subtle">
+          Dec 2026 · ~4 min read
+        </p>
+      </header>
+
+      <!-- Vertical Table of Contents -->
+      <nav aria-label="Article sections" class="mt-10 space-y-2.5 text-sm">
+        <a
+          href="#threat-model"
+          class="group flex items-center gap-3 text-ink hover:text-cyan transition-colors duration-150"
+        >
+          <span class="text-cyan text-xs">01</span>
+          <span class="text-subtle">/</span>
+          <span>threat model</span>
+        </a>
+        <a
+          href="#cnpg-longhorn"
+          class="group flex items-center gap-3 text-muted hover:text-ink transition-colors duration-150"
+        >
+          <span class="text-subtle group-hover:text-muted text-xs">02</span>
+          <span class="text-subtle">/</span>
+          <span>cnpg &amp; longhorn</span>
+        </a>
+        <a
+          href="#etcd-tapes"
+          class="group flex items-center gap-3 text-muted hover:text-ink transition-colors duration-150"
+        >
+          <span class="text-subtle group-hover:text-muted text-xs">03</span>
+          <span class="text-subtle">/</span>
+          <span>etcd &amp; deep archive</span>
+        </a>
+        <a
+          href="#cost-drills"
+          class="group flex items-center gap-3 text-muted hover:text-ink transition-colors duration-150"
+        >
+          <span class="text-subtle group-hover:text-muted text-xs">04</span>
+          <span class="text-subtle">/</span>
+          <span>cost &amp; drills</span>
+        </a>
+      </nav>
+
+      <div class="mt-12 pt-6 border-t border-hairline/60 hidden md:block text-xs text-subtle space-y-1.5">
+        <div class="flex items-center justify-between">
+          <span>region</span>
+          <span class="text-muted">eu-north-1</span>
+        </div>
+        <div class="flex items-center justify-between">
+          <span>est. spend</span>
+          <span class="text-cyan">~$1–$2/mo</span>
+        </div>
+        <div class="flex items-center justify-between">
+          <span>series</span>
+          <a href="/blog/homelab" class="text-muted hover:text-cyan transition-colors">part 1 →</a>
+        </div>
+      </div>
+    </aside>
+
+    <!-- RIGHT COLUMN: Article Header & Focused TUI Sections -->
+    <main class="flex-1 min-w-0 space-y-10">
+
+      <!-- ARTICLE HEADER -->
+      <header class="border border-hairline rounded-[2px] px-6 py-7 md:px-8 md:py-8 bg-surface/40">
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <span class="text-cyan">[aws-s3]</span>
+          <span class="text-lavender">[terraform]</span>
+          <span class="text-cyan">[cnpg]</span>
+          <span class="text-lavender">[dr]</span>
+          <span class="text-subtle ml-auto">2026-12-25</span>
+        </div>
+
+        <h1 class="mt-4 text-xl md:text-2xl font-bold tracking-tight text-ink leading-snug">
+          Zero-Trust AWS S3 Disaster Recovery for a Bare-Metal k3s Homelab
+        </h1>
+
+        <p class="mt-3 text-sm leading-relaxed text-muted">
+          Replicating PVCs across three Pi 5 NVMe drives survives a dead SSD, not a house fire, a
+          botched migration, or a compromised host. Here is the off-node AWS S3 backup stack I
+          built in <code class="bg-surface border border-hairline rounded-[2px] px-1.5 py-0.5 text-[0.82em] text-ink">eu-north-1</code>
+          for roughly $1 to $2/month, plus the sharp edges I ran into along the way.
+        </p>
+
+        <div class="mt-5 pt-4 border-t border-hairline flex flex-wrap items-center gap-x-5 gap-y-2 text-xs">
+          <a
+            href="https://github.com/marcinjurczak/homelab"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="text-ink hover:text-cyan transition-colors"
+          >
+            [github.com/marcinjurczak/homelab ↗]
+          </a>
+          <a
+            href="/blog/homelab"
+            class="text-muted hover:text-cyan transition-colors"
+          >
+            [← part 1: the 7-node shelf]
+          </a>
+        </div>
+      </header>
+
+      <!-- 01: THREAT MODEL & BUCKET SPLIT -->
+      <section
+        id="threat-model"
+        class="tui-box is-focused relative border border-hairline rounded-[2px] px-6 py-7 md:px-8 md:py-8 scroll-mt-24 space-y-4"
+      >
+        <span class="tui-legend absolute -top-2.5 left-4 bg-bg px-2 text-xs text-muted tracking-wide transition-colors">
+          01 / threat model &amp; bucket split
+        </span>
+
+        <p class="text-sm leading-relaxed text-ink/90">
+          When I finally wired off-node backups for my 7-node k3s shelf, I wanted to avoid two
+          classic traps. First, handing one broad IAM key to every workload so a single pop on an
+          app pod can wipe every backup in the account. Second, dumping hot Postgres WAL streams
+          into Glacier and getting nailed by early-deletion and 128 KiB minimum object fees.
+        </p>
+
+        <p class="text-sm leading-relaxed text-muted">
+          Splitting by access pattern and blast radius produced two hardened buckets in
+          <code class="bg-surface border border-hairline rounded-[2px] px-1.5 py-0.5 text-[0.82em] text-ink">eu-north-1</code>
+          (Stockholm), provisioned via Terraform under
+          <code class="bg-surface border border-hairline rounded-[2px] px-1.5 py-0.5 text-[0.82em] text-ink">terraform/aws-backups/</code>:
+        </p>
+
+        <div class="bg-surface/80 border border-hairline rounded-[2px] p-4 overflow-x-auto">
+          <pre class="text-[11px] sm:text-xs leading-relaxed text-ink/90"><code>AWS Account (eu-north-1 · SSE-S3 AES256 · TLS-only · $5 Budget)
+│
+├── homelab-cluster-backups-&lt;acct&gt;-eu-north-1 [S3 Standard · 14d Lock]
+│   ├── cnpg/&lt;cluster&gt;/  &lt;- homelab-backup-cnpg     (WAL + nightly base)
+│   ├── longhorn/        &lt;- homelab-backup-longhorn (Tier 0-2 PVCs only)
+│   └── etcd/            &lt;- homelab-backup-etcd     (3x minipc snapshots)
+│
+└── homelab-kasety-archive-&lt;acct&gt;-eu-north-1  [Deep Archive · 180d Lock]
+    └── kasety/          &lt;- homelab-backup-kasety   (Put/List only)</code></pre>
+        </div>
+
+        <p class="text-sm leading-relaxed text-muted">
+          Each backup producer gets its own IAM user pinned to its own
+          <code class="bg-surface border border-hairline rounded-[2px] px-1.5 py-0.5 text-[0.82em] text-ink">s3:prefix</code>,
+          with optional home WAN CIDR pinning and zero static credentials in Terraform state. I
+          intentionally left <code class="bg-surface border border-hairline rounded-[2px] px-1.5 py-0.5 text-[0.82em] text-ink">aws_iam_access_key</code>
+          out of Terraform so access keys are minted out-of-band straight into SOPS-encrypted
+          secrets.
+        </p>
+
+        <p class="text-sm leading-relaxed text-muted">
+          Both buckets enforce S3 Object Lock in
+          <code class="bg-surface border border-hairline rounded-[2px] px-1.5 py-0.5 text-[0.82em] text-ink">GOVERNANCE</code>
+          mode (14 days on cluster backups, 180 days on the cold tape archive to match Deep
+          Archive's minimum billing window). I picked
+          <code class="bg-surface border border-hairline rounded-[2px] px-1.5 py-0.5 text-[0.82em] text-ink">GOVERNANCE</code>
+          over
+          <code class="bg-surface border border-hairline rounded-[2px] px-1.5 py-0.5 text-[0.82em] text-ink">COMPLIANCE</code>
+          so root-level break-glass cleanup stays possible while a compromised backup key still
+          cannot shorten retention, purge locked object versions, or tamper with bucket policies.
+        </p>
+      </section>
+
+      <!-- 02: CNPG & LONGHORN -->
+      <section
+        id="cnpg-longhorn"
+        class="tui-box relative border border-hairline rounded-[2px] px-6 py-7 md:px-8 md:py-8 scroll-mt-24 space-y-4"
+      >
+        <span class="tui-legend absolute -top-2.5 left-4 bg-bg px-2 text-xs text-muted tracking-wide transition-colors">
+          02 / postgres pitr &amp; opt-in longhorn tiers
+        </span>
+
+        <p class="text-sm leading-relaxed text-muted">
+          CloudNativePG deprecated in-tree Barman Cloud backups in favor of the
+          <code class="bg-surface border border-hairline rounded-[2px] px-1.5 py-0.5 text-[0.82em] text-ink">plugin-barman-cloud</code>
+          CNPG-I plugin. My first instinct was to drop it into the
+          <code class="bg-surface border border-hairline rounded-[2px] px-1.5 py-0.5 text-[0.82em] text-ink">infra-storage</code>
+          Flux wave next to CNPG itself, which immediately clashed with my foundation-wave rules:
+          the plugin chart renders <code class="bg-surface border border-hairline rounded-[2px] px-1.5 py-0.5 text-[0.82em] text-ink">cert-manager.io/v1</code>
+          certificates for mTLS gRPC on port 9090.
+        </p>
+
+        <p class="text-sm leading-relaxed text-muted">
+          Moving the plugin to <code class="bg-surface border border-hairline rounded-[2px] px-1.5 py-0.5 text-[0.82em] text-ink">infra-platform</code>
+          with explicit <code class="bg-surface border border-hairline rounded-[2px] px-1.5 py-0.5 text-[0.82em] text-ink">dependsOn</code>
+          for both <code class="bg-surface border border-hairline rounded-[2px] px-1.5 py-0.5 text-[0.82em] text-ink">cnpg</code>
+          and <code class="bg-surface border border-hairline rounded-[2px] px-1.5 py-0.5 text-[0.82em] text-ink">cert-manager</code>
+          solved the ordering cleanly. All eight PostgreSQL clusters get dedicated
+          <code class="bg-surface border border-hairline rounded-[2px] px-1.5 py-0.5 text-[0.82em] text-ink">ObjectStore</code>
+          CRs with <code class="bg-surface border border-hairline rounded-[2px] px-1.5 py-0.5 text-[0.82em] text-ink">zstd</code>
+          compression and staggered 6-field CNPG cron schedules (leading seconds field) from
+          <code class="bg-surface border border-hairline rounded-[2px] px-1.5 py-0.5 text-[0.82em] text-ink">00:05</code>
+          to <code class="bg-surface border border-hairline rounded-[2px] px-1.5 py-0.5 text-[0.82em] text-ink">00:40 UTC</code>
+          so nightly base backups do not hammer the Pi 5 NVMe pool and home uplink at once
+          (<code class="bg-surface border border-hairline rounded-[2px] px-1.5 py-0.5 text-[0.82em] text-ink">authentik-postgres</code>
+          uses <code class="bg-surface border border-hairline rounded-[2px] px-1.5 py-0.5 text-[0.82em] text-ink">prefer-standby</code>).
+        </p>
+
+        <p class="text-sm leading-relaxed text-muted">
+          Rather than duplicating AWS credentials across eight namespaces, a single SOPS-encrypted
+          secret in <code class="bg-surface border border-hairline rounded-[2px] px-1.5 py-0.5 text-[0.82em] text-ink">cnpg-system</code>
+          uses Reflector annotations to mirror itself into all eight database namespaces. One key
+          rotation touches one file.
+        </p>
+
+        <p class="text-sm leading-relaxed text-muted">
+          For Longhorn volumes, backing up every PVC blindly wastes money and captures
+          crash-inconsistent copies of running databases. Instead, S3 RecurringJobs stay strictly
+          opt-in (never attached to the <code class="bg-surface border border-hairline rounded-[2px] px-1.5 py-0.5 text-[0.82em] text-ink">default</code>
+          group): <code class="bg-surface border border-hairline rounded-[2px] px-1.5 py-0.5 text-[0.82em] text-ink">daily-backup-tier0-1</code>
+          (02:00 UTC, retain 30) covers Vaultwarden attachments, Home Assistant, and n8n, while
+          <code class="bg-surface border border-hairline rounded-[2px] px-1.5 py-0.5 text-[0.82em] text-ink">weekly-backup-tier2</code>
+          (Sunday 03:00 UTC, retain 4) covers Gotify, Mealie assets, and media
+          <code class="bg-surface border border-hairline rounded-[2px] px-1.5 py-0.5 text-[0.82em] text-ink">*arr</code>
+          configs. All eight CNPG PVCs and rebuildable caches (Immich ML, Jellyfin metadata, Zot,
+          Prometheus, Loki) stay off S3.
+        </p>
+      </section>
+
+      <!-- 03: ETCD SNAPSHOTS & GLACIER DEEP ARCHIVE -->
+      <section
+        id="etcd-tapes"
+        class="tui-box relative border border-hairline rounded-[2px] px-6 py-7 md:px-8 md:py-8 scroll-mt-24 space-y-4"
+      >
+        <span class="tui-legend absolute -top-2.5 left-4 bg-bg px-2 text-xs text-muted tracking-wide transition-colors">
+          03 / etcd snapshots &amp; append-only deep archive
+        </span>
+
+        <p class="text-sm leading-relaxed text-muted">
+          A rolling Ansible playbook (<code class="bg-surface border border-hairline rounded-[2px] px-1.5 py-0.5 text-[0.82em] text-ink">serial: 1</code>)
+          writes <code class="bg-surface border border-hairline rounded-[2px] px-1.5 py-0.5 text-[0.82em] text-ink">/etc/rancher/k3s/config.yaml.d/50-etcd-s3.yaml</code>
+          (<code class="bg-surface border border-hairline rounded-[2px] px-1.5 py-0.5 text-[0.82em] text-ink">mode: 0600</code>,
+          runtime env credentials, <code class="bg-surface border border-hairline rounded-[2px] px-1.5 py-0.5 text-[0.82em] text-ink">no_log: true</code>)
+          across <code class="bg-surface border border-hairline rounded-[2px] px-1.5 py-0.5 text-[0.82em] text-ink">minipc-1..3</code>,
+          verifying all three control-plane nodes are <code class="bg-surface border border-hairline rounded-[2px] px-1.5 py-0.5 text-[0.82em] text-ink">Ready</code>
+          and local <code class="bg-surface border border-hairline rounded-[2px] px-1.5 py-0.5 text-[0.82em] text-ink">/readyz</code>
+          returns <code class="bg-surface border border-hairline rounded-[2px] px-1.5 py-0.5 text-[0.82em] text-ink">ok</code>
+          between restarts.
+        </p>
+
+        <p class="text-sm leading-relaxed text-muted">
+          Two k3s gotchas are easy to miss until you actually read the docs closely. First,
+          <code class="bg-surface border border-hairline rounded-[2px] px-1.5 py-0.5 text-[0.82em] text-ink">etcd-s3-retention</code>
+          is a <span class="text-ink">global count across all servers</span>, not per node: three
+          servers taking two snapshots a day over 14 days means retention has to be
+          <code class="bg-surface border border-hairline rounded-[2px] px-1.5 py-0.5 text-[0.82em] text-ink">84</code>
+          (3 × 2 × 14) to line up with S3 Object Lock. Second, k3s encrypts CA certificates inside
+          the snapshot using <code class="bg-surface border border-hairline rounded-[2px] px-1.5 py-0.5 text-[0.82em] text-ink">/var/lib/rancher/k3s/server/token</code>.
+          Without an offline copy of that token next to your SOPS Age key,
+          <code class="bg-surface border border-hairline rounded-[2px] px-1.5 py-0.5 text-[0.82em] text-ink">k3s server --cluster-reset</code>
+          cannot decrypt the bootstrap data inside the snapshot and a fresh cluster will not boot.
+        </p>
+
+        <p class="text-sm leading-relaxed text-muted">
+          The second bucket holds something actually irreplaceable: digitized family video tapes
+          (<code class="bg-surface border border-hairline rounded-[2px] px-1.5 py-0.5 text-[0.82em] text-ink">media/kasety</code>).
+          A PSS-<code class="bg-surface border border-hairline rounded-[2px] px-1.5 py-0.5 text-[0.82em] text-ink">restricted</code>
+          weekly <code class="bg-surface border border-hairline rounded-[2px] px-1.5 py-0.5 text-[0.82em] text-ink">CronJob</code>
+          mounts only <code class="bg-surface border border-hairline rounded-[2px] px-1.5 py-0.5 text-[0.82em] text-ink">subPath: kasety</code>
+          read-only from the NAS and runs <code class="bg-surface border border-hairline rounded-[2px] px-1.5 py-0.5 text-[0.82em] text-ink">rclone copy</code>
+          directly into <code class="bg-surface border border-hairline rounded-[2px] px-1.5 py-0.5 text-[0.82em] text-ink">DEEP_ARCHIVE</code>.
+        </p>
+
+        <p class="text-sm leading-relaxed text-muted">
+          Locking <code class="bg-surface border border-hairline rounded-[2px] px-1.5 py-0.5 text-[0.82em] text-ink">homelab-backup-kasety</code>
+          to strictly append-only (denying <code class="bg-surface border border-hairline rounded-[2px] px-1.5 py-0.5 text-[0.82em] text-ink">DeleteObject</code>,
+          <code class="bg-surface border border-hairline rounded-[2px] px-1.5 py-0.5 text-[0.82em] text-ink">GetObject</code>,
+          and <code class="bg-surface border border-hairline rounded-[2px] px-1.5 py-0.5 text-[0.82em] text-ink">RestoreObject</code>)
+          breaks default <code class="bg-surface border border-hairline rounded-[2px] px-1.5 py-0.5 text-[0.82em] text-ink">rclone</code>,
+          which expects <code class="bg-surface border border-hairline rounded-[2px] px-1.5 py-0.5 text-[0.82em] text-ink">HeadObject</code>
+          permissions and fails with <code class="bg-surface border border-hairline rounded-[2px] px-1.5 py-0.5 text-[0.82em] text-ink">403</code>.
+          Passing <code class="bg-surface border border-hairline rounded-[2px] px-1.5 py-0.5 text-[0.82em] text-ink">--ignore-existing --fast-list --s3-no-check-bucket --s3-no-head</code>
+          keeps uploads append-only while AWS still checks
+          <code class="bg-surface border border-hairline rounded-[2px] px-1.5 py-0.5 text-[0.82em] text-ink">Content-MD5</code>
+          and <code class="bg-surface border border-hairline rounded-[2px] px-1.5 py-0.5 text-[0.82em] text-ink">X-Amz-Content-Sha256</code>
+          on every PUT.
+        </p>
+      </section>
+
+      <!-- 04: COST PROFILE & RESTORE DRILLS -->
+      <section
+        id="cost-drills"
+        class="tui-box relative border border-hairline rounded-[2px] px-6 py-7 md:px-8 md:py-8 scroll-mt-24 space-y-4"
+      >
+        <span class="tui-legend absolute -top-2.5 left-4 bg-bg px-2 text-xs text-muted tracking-wide transition-colors">
+          04 / cost profile &amp; restore drills
+        </span>
+
+        <div class="overflow-x-auto border border-hairline rounded-[2px]">
+          <table class="w-full text-left text-xs border-collapse">
+            <thead>
+              <tr class="border-b border-hairline bg-surface/70 text-cyan">
+                <th class="py-2.5 px-3 font-medium">Workload</th>
+                <th class="py-2.5 px-3 font-medium">Storage Class</th>
+                <th class="py-2.5 px-3 font-medium">Retention / Lock</th>
+                <th class="py-2.5 px-3 font-medium">Estimated Cost</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-hairline/70 text-muted">
+              <tr>
+                <td class="py-2.5 px-3 text-ink whitespace-nowrap">8× CNPG + Longhorn Tier 0–2 + etcd</td>
+                <td class="py-2.5 px-3">S3 Standard (eu-north-1)</td>
+                <td class="py-2.5 px-3">30d / 14d Object Lock</td>
+                <td class="py-2.5 px-3 text-cyan whitespace-nowrap">~$0.80–$1.60/mo</td>
+              </tr>
+              <tr>
+                <td class="py-2.5 px-3 text-ink whitespace-nowrap">media/kasety family tapes</td>
+                <td class="py-2.5 px-3">Glacier Deep Archive</td>
+                <td class="py-2.5 px-3">Permanent / 180d Object Lock</td>
+                <td class="py-2.5 px-3 text-cyan whitespace-nowrap">~$0.00099/GB-mo</td>
+              </tr>
+              <tr>
+                <td class="py-2.5 px-3 text-ink whitespace-nowrap">SSE-S3 encryption + AWS Budgets</td>
+                <td class="py-2.5 px-3">Native AES256 + $5/mo guardrail</td>
+                <td class="py-2.5 px-3">Always Free</td>
+                <td class="py-2.5 px-3 text-lavender whitespace-nowrap">$0.00/mo</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p class="text-sm leading-relaxed text-muted">
+          A backup job returning 200 OK only proves you are paying S3 to store bytes. Four alerts in
+          <code class="bg-surface border border-hairline rounded-[2px] px-1.5 py-0.5 text-[0.82em] text-ink">backup-alerts.yaml</code>
+          watch WAL archiving, CNPG backup jobs, Longhorn backup errors, and RecurringJob failures,
+          wired straight to four CI-checked 03:00 runbooks
+          (<code class="bg-surface border border-hairline rounded-[2px] px-1.5 py-0.5 text-[0.82em] text-ink">backup-failure.md</code>,
+          <code class="bg-surface border border-hairline rounded-[2px] px-1.5 py-0.5 text-[0.82em] text-ink">cnpg-pitr-restore.md</code>,
+          <code class="bg-surface border border-hairline rounded-[2px] px-1.5 py-0.5 text-[0.82em] text-ink">longhorn-volume-restore.md</code>,
+          and <code class="bg-surface border border-hairline rounded-[2px] px-1.5 py-0.5 text-[0.82em] text-ink">vaultwarden-immich-recovery.md</code>).
+        </p>
+
+        <p class="text-sm leading-relaxed text-ink/90 pt-2 border-t border-hairline">
+          I also dropped Blocky's local DNS <code class="bg-surface border border-hairline rounded-[2px] px-1.5 py-0.5 text-[0.82em] text-ink">customTTL</code>
+          from 1 hour to 5 minutes so VIP cutovers do not sit around waiting on stale LAN caches.
+          Non-destructive scratch PITR restores and offline
+          <code class="bg-surface border border-hairline rounded-[2px] px-1.5 py-0.5 text-[0.82em] text-ink">etcdutl snapshot status</code>
+          checks prove the backups actually restore, all for less than a cup of coffee a month.
+        </p>
+      </section>
+
+      <!-- FOOTER NAVIGATION -->
+      <footer class="border border-hairline rounded-[2px] px-6 py-5 md:px-8 flex flex-wrap items-center justify-between gap-4 text-xs">
+        <div class="flex flex-wrap items-center gap-x-5 gap-y-2">
+          <a href="/" class="text-ink hover:text-cyan transition-colors">
+            [← back to jurczak.live]
+          </a>
+          <a href="/blog/homelab" class="text-muted hover:text-cyan transition-colors">
+            [part 1: 7-node homelab]
+          </a>
+          <a
+            href="https://github.com/marcinjurczak/homelab"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="text-muted hover:text-lavender transition-colors"
+          >
+            [homelab repo ↗]
+          </a>
+        </div>
+        <span class="text-subtle">Marcin Jurczak · Gdańsk, Poland</span>
+      </footer>
+
+    </main>
+  </div>
+</body>
+</html>
