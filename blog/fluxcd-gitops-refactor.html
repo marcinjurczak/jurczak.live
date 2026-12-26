@@ -175,7 +175,7 @@
 
         <p class="mt-3 text-sm leading-relaxed text-muted">
           Refactoring a flat FluxCD repository into parallel reconciliation waves on a live 7-node bare-metal
-          k3s cluster feels a lot like rewiring a fuse box without unplugging the freezer. One sloppy
+          k3s cluster is like rewiring a fuse box without unplugging the freezer. One sloppy
           <span class="text-ink">prune: true</span> transition will happily delete your namespaces,
           wildcard TLS certs, and PostgreSQL clusters.
         </p>
@@ -189,7 +189,7 @@
           >
             [github.com/marcinjurczak/homelab &nearr;]
           </a>
-          <span class="text-subtle">PRs #76&ndash;#110, #171, #183</span>
+          <span class="text-subtle">8 infra waves &middot; 11 Kustomizations &middot; 3-node kind CI</span>
         </div>
       </header>
 
@@ -218,16 +218,15 @@
           the entire Kustomization before Helm finished installing CNPG CRDs and failed with
           <span class="text-ink">no matches for kind "Cluster"</span>. Even on a running cluster, any CNPG
           webhook restart caused <span class="text-ink">infra-controllers</span> dry-run to fail and cascade
-          straight into blocking <span class="text-ink">infra-configs</span> (fixed in PR #77). Later, adding
+          straight into blocking <span class="text-ink">infra-configs</span>. Later, adding
           <span class="text-ink">grafana-postgres</span> triggered the exact same CRD dry-run deadlock in E2E
           CI, alongside latent bare-metal bootstrap races between <span class="text-ink">HelmRelease/traefik</span>
           and MetalLB's <span class="text-ink">IPAddressPool</span>, and Longhorn's
-          <span class="text-ink">ServiceMonitor</span> versus Prometheus CRDs (PR #107).
+          <span class="text-ink">ServiceMonitor</span> versus Prometheus CRDs.
         </p>
 
         <p class="text-sm leading-relaxed text-muted">
-          Before touching the folder tree, I hit an even more embarrassing stability bug: five out of six Flux
-          pods restarted simultaneously (PR #81). Checking scheduling showed why:
+          Before touching the folder tree, five out of six Flux pods restarted at once. Checking placement showed why:
           <span class="text-ink">helm-controller</span> and <span class="text-ink">kustomize-controller</span>
           had landed on <span class="text-ink">rpi4-1</span> (4 GB RAM, SD card),
           <span class="text-ink">flux-operator</span> and <span class="text-ink">notification-controller</span>
@@ -252,7 +251,7 @@
         </span>
 
         <p class="text-sm leading-relaxed text-ink/90">
-          The fix (PR #107) broke monolithic <span class="text-ink">infra-controllers</span> into 1:1
+          The fix broke monolithic <span class="text-ink">infra-controllers</span> into 1:1
           domain-aligned Kustomizations forming a shallow parallel DAG in
           <span class="text-ink">clusters/<wbr />homelab/<wbr />infrastructure/<wbr />waves.yaml</span>, while stripping every
           <span class="text-ink">HelmRelease</span> out of <span class="text-ink">infra-configs</span>:
@@ -275,7 +274,7 @@
           Notice why <span class="text-ink">apps/gatus</span> and <span class="text-ink">apps/gotify</span>
           stayed in <span class="text-ink">apps/</span> when I promoted <span class="text-ink">arc-runners</span>,
           <span class="text-ink">grafana-mcp</span>, <span class="text-ink">k6</span>, and
-          <span class="text-ink">pgadmin</span> out of <span class="text-ink">apps/</span> in PR #109. Both
+          <span class="text-ink">pgadmin</span> out of <span class="text-ink">apps/</span>. Both
           Gatus and Gotify perform synchronous OIDC discovery against Authentik on startup. Moving them into
           <span class="text-ink">infra-observability</span> would have forced serializing
           <span class="text-ink">infra-gateway</span>, <span class="text-ink">infra-platform</span>, and
@@ -286,7 +285,7 @@
 
         <p class="text-sm leading-relaxed text-muted">
           Moving 99 files across Flux Kustomizations on a live cluster without downtime requires respecting
-          how Flux garbage collection works. First, PR #76 put permanent seatbelts on everything stateful:
+          how Flux garbage collection works. First, I put permanent seatbelts on everything stateful:
           <span class="text-ink">kustomize.toolkit.fluxcd.io/<wbr />prune: disabled</span> on every root child
           Kustomization, critical SOPS secrets, stateful <span class="text-ink">HelmRelease</span>s, plus
           global Kustomize patches covering <span class="text-ink">Namespace</span>,
@@ -302,7 +301,7 @@
           migration ran as a strict two-phase handoff:
         </p>
 
-        <pre class="bg-bg border border-hairline rounded-[2px] p-4 text-[11px] leading-relaxed text-ink overflow-x-auto"><code># Phase 1 (PR #107 for infra, PR #109 for apps):
+        <pre class="bg-bg border border-hairline rounded-[2px] p-4 text-[11px] leading-relaxed text-ink overflow-x-auto"><code># Phase 1 (shrinking Kustomization):
 # 1. Suspend the shrinking Kustomization (avoids stale prune=true)
 flux suspend ks apps -n flux-system
 
@@ -316,10 +315,10 @@ SUSPEND:.spec.suspend
 flux resume ks apps -n flux-system
 flux get ks -n flux-system
 
-# Phase 2 (PR #108 / #110): flip spec.prune: true back on</code></pre>
+# Phase 2: 2-line follow-up flipping spec.prune: true back on</code></pre>
 
         <p class="text-sm leading-relaxed text-muted">
-          In PR #183, I cleaned up the last bit of wave duplication by extracting the shared 57-line Flux
+          To clean up the last bit of wave duplication, I extracted the shared 57-line Flux
           Kustomization patch block into <span class="text-ink">clusters/<wbr />homelab/<wbr />infrastructure/<wbr />flux-defaults-patch.yaml</span>
           and moving <span class="text-ink">authentik-postgres</span> and <span class="text-ink">grafana-postgres</span>
           <span class="text-ink">PodMonitor</span>s out of CNPG's <span class="text-ink">enablePodMonitor</span>
@@ -340,7 +339,7 @@ flux get ks -n flux-system
 
         <p class="text-sm leading-relaxed text-ink/90">
           GitOps drift gets genuinely weird when two controllers fight over the same CRDs. A live cluster
-          audit (PR #85) uncovered two silent tug-of-wars between k3s server addons and Flux HelmReleases:
+          audit uncovered two silent tug-of-wars between k3s server addons and Flux HelmReleases:
           <span class="text-ink">Addon/kube-system/metallb-crds</span>
           (<span class="text-ink">/<wbr />var/<wbr />lib/<wbr />rancher/<wbr />k3s/<wbr />server/<wbr />manifests/<wbr />metallb-crds.yaml</span>) was fighting
           Flux's <span class="text-ink">HelmRelease/<wbr />metallb-system/<wbr />metallb</span>
@@ -416,7 +415,7 @@ kubectl delete helmchart snapshot-controller-crd -n kube-system</code></pre>
           schema, which is strictly worse than leaving the failed upgrade parked in place.
         </p>
 
-        <pre class="bg-bg border border-hairline rounded-[2px] p-4 text-[11px] leading-relaxed text-ink overflow-x-auto"><code># clusters/homelab/infrastructure/kustomization.yaml (PR #82)
+        <pre class="bg-bg border border-hairline rounded-[2px] p-4 text-[11px] leading-relaxed text-ink overflow-x-auto"><code># clusters/homelab/infrastructure/kustomization.yaml
 spec:
   timeout: 15m0s
   driftDetection:
@@ -432,15 +431,14 @@ spec:
       retryInterval: 10m</code></pre>
 
         <p class="text-sm leading-relaxed text-muted">
-          In PR #82, I switched every <span class="text-ink">HelmRelease</span> globally to
+          I switched every <span class="text-ink">HelmRelease</span> globally to
           <span class="text-ink">RetryOnFailure</span> with a <span class="text-ink">10m</span> retry
           interval, raised <span class="text-ink">HelmRelease</span> timeouts from
           <span class="text-ink">5m0s</span> to <span class="text-ink">15m0s</span>, and raised parent
           Kustomization timeouts from <span class="text-ink">10m0s</span> to <span class="text-ink">20m0s</span>
           so <span class="text-ink">wait: true</span> health checks always outlast a slow Helm upgrade.
           Transient image pull or migration hiccups self-heal on retry; real regressions stay cleanly
-          <span class="text-ink">Ready=False</span> and fire <span class="text-ink">FluxReconciliationFailure</span>
-          (PR #78) so I can fix forward in Git or run <span class="text-ink">helm rollback</span> manually
+          <span class="text-ink">Ready=False</span> and fire <span class="text-ink">FluxReconciliationFailure</span> so I can fix forward in Git or run <span class="text-ink">helm rollback</span> manually
           only after checking the schema. Setting <span class="text-ink">cleanupOnFail: true</span> only
           tidies newly created resources from a failed release attempt without running
           <span class="text-ink">helm rollback</span> against the previous version.
@@ -459,7 +457,7 @@ spec:
         <p class="text-sm leading-relaxed text-ink/90">
           A wave architecture only stays clean if CI stops you from slipping a
           <span class="text-ink">ServiceMonitor</span> or CNPG <span class="text-ink">Cluster</span> back
-          into a foundation folder six months later. In PR #107, I added two structural invariants to
+          into a foundation folder six months later. I added two structural invariants to
           <span class="text-ink">scripts/validate.sh</span> right after strict <span class="text-ink">kubeconform</span>
           schema validation: <span class="text-ink">validate_foundation_waves</span> blocks any non-core,
           non-Flux CustomResource inside <span class="text-ink">infrastructure/<wbr />{sources,<wbr />network,<wbr />storage,<wbr />controllers}</span>,
@@ -492,7 +490,7 @@ validate_foundation_waves() {
         <p class="text-sm leading-relaxed text-muted">
           Static YAML linting still cannot catch live CRD timing races, webhook startups, or Helm template
           breakage. For that, <span class="text-ink">.github/workflows/e2e.yaml</span> and
-          <span class="text-ink">scripts/e2e.sh</span> (brought into full local/CI parity in PR #171) boot
+          <span class="text-ink">scripts/e2e.sh</span> (running the exact same harness locally and in CI) boot
           an ephemeral 3-node <span class="text-ink">kind</span> cluster (<span class="text-ink">1 control-plane + 2 workers</span>
           labeled with both <span class="text-ink">is-minipc: true</span> and <span class="text-ink">is-rpi: true</span>
           in <span class="text-ink">.github/kind/e2e.yaml</span>). The harness mints an ephemeral SOPS Age
