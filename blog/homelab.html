@@ -395,7 +395,7 @@
           <code class="inline">restricted</code>, <code class="inline">capabilities.drop: [ALL]</code>,
           <code class="inline">automountServiceAccountToken: false</code>, and an egress
           <code class="inline">NetworkPolicy</code> blocking RFC1918 and link-local CIDRs.
-          Renovate now runs on Node 24 via <code class="inline">npm ci</code> with zero Docker,
+          Renovate now runs on Node 24 via <code class="inline">npm ci --ignore-scripts</code> with zero Docker,
           while fork PRs fall back to <code class="inline">ubuntu-latest</code>.
         </p>
 
@@ -462,7 +462,7 @@
 
         <p class="text-sm leading-relaxed text-muted">
           Then I suspended the shrinking Kustomization, flipped <code class="inline">prune: false</code>
-          until all 11 waves went <code class="inline">READY=True</code>, and re-enabled pruning
+          until all 11 Kustomizations went <code class="inline">READY=True</code>, and re-enabled pruning
           in a 2-line follow-up PR. Keeping <code class="inline">infra-configs</code> strictly
           free of <code class="inline">HelmRelease</code>s (enforced by CI) ended CRD cycles for
           good.
@@ -594,7 +594,9 @@
 
         <p class="text-sm leading-relaxed text-muted">
           One final pass narrowed NodePort <code class="inline">30500</code> ingress to the exact
-          seven node <code class="inline">/32</code> IPs and blocked external
+          seven node <code class="inline">/32</code> IPs plus each node's Flannel VTEP SNAT
+          <code class="inline">/32</code> (since cross-node NodePort traffic arrives SNAT'd from
+          <code class="inline">flannel.1</code>), and blocked external
           <code class="inline">/metrics</code> via Traefik middleware, keeping ClusterIP scrapes
           green.
         </p>
@@ -625,9 +627,9 @@
         </p>
 
         <p class="text-sm leading-relaxed text-muted">
-          To catch a silent Alertmanager outage, Prometheus also fires a continuous
-          <code class="inline">Watchdog</code> heartbeat into Gatus every 15 minutes; silence
-          pages Gotify. Naturally, on the day I merged it, Gatus went straight into
+          To catch a silent Alertmanager outage, Alertmanager pushes Prometheus's always-firing
+          <code class="inline">Watchdog</code> heartbeat into Gatus every 5 minutes against a
+          15-minute TTL; silence pages Gotify and Discord. Naturally, on the day I merged it, Gatus went straight into
           <code class="inline">CrashLoopBackOff</code> because I had left
           <code class="inline">${WATCHDOG_TOKEN}</code> for a post-merge step. Loud failure,
           lesson learned.
