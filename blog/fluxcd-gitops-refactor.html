@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="en" class="dark scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'"
+  />
+  <title>Surviving a Live GitOps Refactor: FluxCD Wave DAGs, CRD Wars, and Why Auto-Rollback Hurts - Marcin Jurczak</title>
+  <meta
+    name="description"
+    content="Splitting a flat FluxCD homelab repo into parallel reconciliation waves on a live 7-node k3s cluster without pruning stateful databases, fighting k3s CRD ownership, and disabling automatic Helm rollbacks."
+  />
+  <link rel="canonical" href="https://jurczak.live/blog/fluxcd-gitops-refactor" />
+
+  <!-- OpenGraph / Social Card -->
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="jurczak.live" />
+  <meta property="og:url" content="https://jurczak.live/blog/fluxcd-gitops-refactor" />
+  <meta property="og:title" content="Surviving a Live GitOps Refactor: FluxCD Wave DAGs, CRD Wars, and Why Auto-Rollback Hurts" />
+  <meta
+    property="og:description"
+    content="Two-phase prune handoffs, k3s metallb-crds decoupling, why RetryOnFailure beats automatic Helm rollback, and validating a Flux DAG in 3-node kind CI."
+  />
+  <meta property="og:image" content="https://jurczak.live/og-image.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Surviving a Live GitOps Refactor: FluxCD Wave DAGs, CRD Wars, and Why Auto-Rollback Hurts - jurczak.live" />
+
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Surviving a Live GitOps Refactor: FluxCD Wave DAGs, CRD Wars, and Why Auto-Rollback Hurts" />
+  <meta
+    name="twitter:description"
+    content="Two-phase prune handoffs, k3s metallb-crds decoupling, why RetryOnFailure beats automatic Helm rollback, and validating a Flux DAG in 3-node kind CI."
+  />
+  <meta name="twitter:image" content="https://jurczak.live/og-image.png" />
+
+  <!-- BlogPosting JSON-LD -->
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "BlogPosting",
+      "headline": "Surviving a Live GitOps Refactor: FluxCD Wave DAGs, CRD Wars, and Why Auto-Rollback Hurts",
+      "description": "Splitting a flat FluxCD homelab repo into parallel reconciliation waves on a live 7-node k3s cluster without pruning stateful databases, fighting k3s CRD ownership, and disabling automatic Helm rollbacks.",
+      "author": {
+        "@type": "Person",
+        "name": "Marcin Jurczak",
+        "url": "https://jurczak.live/"
+      },
+      "datePublished": "2026-12-26",
+      "dateModified": "2026-12-26",
+      "url": "https://jurczak.live/blog/fluxcd-gitops-refactor",
+      "mainEntityOfPage": "https://jurczak.live/blog/fluxcd-gitops-refactor",
+      "image": "https://jurczak.live/og-image.png"
+    }
+  </script>
+
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="/assets/styles.css" />
+</head>
+<body class="bg-bg text-ink min-h-screen selection:bg-cyan/20 selection:text-cyan">
+
+  <!-- Main Centered Asymmetric Two-Column Container -->
+  <div class="max-w-5xl mx-auto px-6 py-14 md:py-24 flex flex-col md:flex-row gap-12 md:gap-16">
+
+    <!-- LEFT COLUMN: Back Link, Post Meta, Sticky Section TOC -->
+    <aside class="w-full md:w-64 md:sticky md:top-24 self-start shrink-0">
+      <header>
+        <a
+          href="/"
+          class="inline-flex items-center gap-2 text-xs text-muted hover:text-cyan transition-colors"
+        >
+          <span>[&larr; jurczak.live]</span>
+        </a>
+        <p class="mt-5 text-base font-bold tracking-tight text-ink">
+          Marcin Jurczak
+        </p>
+        <p class="mt-1 text-xs text-muted">
+          Site Reliability Engineer
+        </p>
+        <p class="mt-3 text-xs text-subtle">
+          Dec 2026 &middot; ~6 min read
+        </p>
+      </header>
+
+      <!-- Vertical Table of Contents -->
+      <nav aria-label="Article sections" class="mt-10 space-y-2.5 text-sm">
+        <a
+          href="#flat-repo-deadlock"
+          class="group flex items-center gap-3 text-muted hover:text-ink transition-colors duration-150"
+        >
+          <span class="text-cyan text-xs">01</span>
+          <span class="text-subtle">/</span>
+          <span>flat-repo deadlocks</span>
+        </a>
+        <a
+          href="#wave-dag"
+          class="group flex items-center gap-3 text-muted hover:text-ink transition-colors duration-150"
+        >
+          <span class="text-subtle group-hover:text-cyan text-xs">02</span>
+          <span class="text-subtle">/</span>
+          <span>waves &amp; 2-phase prune</span>
+        </a>
+        <a
+          href="#crd-wars"
+          class="group flex items-center gap-3 text-muted hover:text-ink transition-colors duration-150"
+        >
+          <span class="text-subtle group-hover:text-cyan text-xs">03</span>
+          <span class="text-subtle">/</span>
+          <span>k3s crd wars</span>
+        </a>
+        <a
+          href="#auto-rollback"
+          class="group flex items-center gap-3 text-muted hover:text-ink transition-colors duration-150"
+        >
+          <span class="text-subtle group-hover:text-cyan text-xs">04</span>
+          <span class="text-subtle">/</span>
+          <span>why auto-rollback hurts</span>
+        </a>
+        <a
+          href="#kind-ci"
+          class="group flex items-center gap-3 text-muted hover:text-ink transition-colors duration-150"
+        >
+          <span class="text-subtle group-hover:text-cyan text-xs">05</span>
+          <span class="text-subtle">/</span>
+          <span>ci guards &amp; 3-node kind</span>
+        </a>
+      </nav>
+
+      <!-- Quick External Links -->
+      <div class="mt-10 pt-6 border-t border-hairline/60 flex flex-col gap-2 text-xs text-muted">
+        <a
+          href="https://github.com/marcinjurczak/homelab"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="hover:text-cyan transition-colors"
+        >
+          [repo: homelab &nearr;]
+        </a>
+        <a
+          href="https://github.com/marcinjurczak/homelab/blob/main/ARCHITECTURE.md"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="hover:text-cyan transition-colors"
+        >
+          [ARCHITECTURE.md &nearr;]
+        </a>
+      </div>
+    </aside>
+
+    <!-- RIGHT COLUMN: Article Header & Focused TUI Sections -->
+    <main class="flex-1 min-w-0 space-y-10">
+
+      <!-- ARTICLE HEADER -->
+      <header class="tui-box is-focused border border-hairline rounded-[2px] px-6 py-7 md:px-8 md:py-8 bg-surface/60">
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <span class="text-cyan">[fluxcd]</span>
+          <span class="text-lavender">[gitops]</span>
+          <span class="text-cyan">[k3s]</span>
+          <span class="text-lavender">[kind]</span>
+          <span class="text-subtle ml-auto">2026-12-26</span>
+        </div>
+
+        <h1 class="mt-4 text-xl md:text-2xl font-bold tracking-tight text-ink leading-snug">
+          Surviving a Live GitOps Refactor: FluxCD Wave DAGs, CRD Wars, and Why Auto-Rollback Hurts
+        </h1>
+
+        <p class="mt-3 text-sm leading-relaxed text-muted">
+          Refactoring a flat FluxCD repository into parallel reconciliation waves on a live 7-node bare-metal
+          k3s cluster is like rewiring a fuse box without unplugging the freezer. One sloppy
+          <span class="text-ink">prune: true</span> transition will happily delete your namespaces,
+          wildcard TLS certs, and PostgreSQL clusters.
+        </p>
+
+        <div class="mt-5 pt-4 border-t border-hairline flex flex-wrap items-center gap-x-5 gap-y-2 text-xs">
+          <a
+            href="https://github.com/marcinjurczak/homelab"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="text-ink hover:text-cyan transition-colors"
+          >
+            [github.com/marcinjurczak/homelab &nearr;]
+          </a>
+          <span class="text-subtle">8 infra waves &middot; 11 Kustomizations &middot; 3-node kind CI</span>
+        </div>
+      </header>
+
+      <!-- 01: FLAT-REPO DEADLOCKS -->
+      <section
+        id="flat-repo-deadlock"
+        class="tui-box relative border border-hairline rounded-[2px] px-6 py-7 md:px-8 md:py-8 scroll-mt-24 space-y-4"
+      >
+        <span class="tui-legend absolute -top-2.5 left-4 bg-bg px-2 text-xs text-cyan tracking-wide">
+          01 / flat-repo deadlocks
+        </span>
+
+        <p class="text-sm leading-relaxed text-ink/90">
+          Every Flux repository starts clean: one <span class="text-ink">infra-controllers</span> Kustomization
+          for operators, one <span class="text-ink">infra-configs</span> Kustomization for CRs, and one
+          <span class="text-ink">apps</span> Kustomization on top. That works right up until your operators
+          start needing other operators' CRDs, and the first cold bootstrap blows up in your face.
+        </p>
+
+        <p class="text-sm leading-relaxed text-muted">
+          In <span class="text-ink">marcinjurczak/homelab</span>, two deadlocks exposed the cracks. First,
+          <span class="text-ink">authentik/postgres.yaml</span> (a CloudNativePG
+          <span class="text-ink">postgresql.cnpg.io/v1</span> <span class="text-ink">Cluster</span>) sat inside
+          <span class="text-ink">infra-controllers</span> right next to <span class="text-ink">HelmRelease/cnpg</span>.
+          On a fresh cluster, <span class="text-ink">kustomize-controller</span> tried server-side apply for
+          the entire Kustomization before Helm finished installing CNPG CRDs and failed with
+          <span class="text-ink">no matches for kind "Cluster"</span>. Even on a running cluster, any CNPG
+          webhook restart caused <span class="text-ink">infra-controllers</span> dry-run to fail and cascade
+          straight into blocking <span class="text-ink">infra-configs</span>. Later, adding
+          <span class="text-ink">grafana-postgres</span> triggered the exact same CRD dry-run deadlock in E2E
+          CI, alongside latent bare-metal bootstrap races between <span class="text-ink">HelmRelease/traefik</span>
+          and MetalLB's <span class="text-ink">IPAddressPool</span>, and Longhorn's
+          <span class="text-ink">ServiceMonitor</span> versus Prometheus CRDs.
+        </p>
+
+        <p class="text-sm leading-relaxed text-muted">
+          Before touching the folder tree, five out of six Flux pods restarted at once. Checking placement showed why:
+          <span class="text-ink">helm-controller</span> and <span class="text-ink">kustomize-controller</span>
+          had landed on <span class="text-ink">rpi4-1</span> (4 GB RAM, SD card),
+          <span class="text-ink">flux-operator</span> and <span class="text-ink">notification-controller</span>
+          had no <span class="text-ink">priorityClassName</span>, and memory requests sat at 64Mi while actual
+          steady-state usage was ~94Mi for <span class="text-ink">kustomize-controller</span> and ~221Mi for
+          <span class="text-ink">flux-operator</span>. Pinning every Flux deployment to
+          <span class="text-ink">nodeSelector: { is-minipc: "true" }</span> with
+          <span class="text-ink">system-cluster-critical</span> priority and realistic requests (128Mi/256Mi)
+          kept the GitOps control plane off the weakest node before the big refactor started.
+        </p>
+
+        <!-- TODO(marcin): Optional 1-sentence personal note on spotting 5/6 Flux pods restarting on rpi4-1. -->
+      </section>
+
+      <!-- 02: WAVES & 2-PHASE PRUNE -->
+      <section
+        id="wave-dag"
+        class="tui-box relative border border-hairline rounded-[2px] px-6 py-7 md:px-8 md:py-8 scroll-mt-24 space-y-4"
+      >
+        <span class="tui-legend absolute -top-2.5 left-4 bg-bg px-2 text-xs text-cyan tracking-wide">
+          02 / waves &amp; the 2-phase prune dance
+        </span>
+
+        <p class="text-sm leading-relaxed text-ink/90">
+          The fix broke monolithic <span class="text-ink">infra-controllers</span> into 1:1
+          domain-aligned Kustomizations forming a shallow parallel DAG in
+          <span class="text-ink">clusters/<wbr />homelab/<wbr />infrastructure/<wbr />waves.yaml</span>, while stripping every
+          <span class="text-ink">HelmRelease</span> out of <span class="text-ink">infra-configs</span>:
+        </p>
+
+        <pre class="bg-bg border border-hairline rounded-[2px] p-4 text-[11px] leading-relaxed text-ink overflow-x-auto"><code>bootstrap
+  └── infra-sources (HelmRepository &amp; OCIRepository)
+        ├── infra-network     ──► infra-gateway       (MetalLB, Traefik)
+        ├── infra-storage     ─┬► infra-observability (Prom, Loki, Alloy)
+        │                      └► infra-platform      (Authentik, Zot, ARC)
+        └── infra-controllers ──┘                     (flux, k6, kured)
+                                        │
+                                        ▼
+                                  infra-configs       (ZERO HelmReleases)
+                                        │
+                                        ▼
+                                      apps            (apps, Gatus, Gotify)</code></pre>
+
+        <p class="text-sm leading-relaxed text-muted">
+          Notice why <span class="text-ink">apps/gatus</span> and <span class="text-ink">apps/gotify</span>
+          stayed in <span class="text-ink">apps/</span> when I promoted <span class="text-ink">arc-runners</span>,
+          <span class="text-ink">grafana-mcp</span>, <span class="text-ink">k6</span>, and
+          <span class="text-ink">pgadmin</span> out of <span class="text-ink">apps/</span>. Both
+          Gatus and Gotify perform synchronous OIDC discovery against Authentik on startup. Moving them into
+          <span class="text-ink">infra-observability</span> would have forced serializing
+          <span class="text-ink">infra-gateway</span>, <span class="text-ink">infra-platform</span>, and
+          <span class="text-ink">infra-observability</span>, throwing away the parallel speedup. Keeping
+          <span class="text-ink">arc-runners</span> in <span class="text-ink">infra-platform</span>, on the
+          other hand, keeps CI runners online even if an app PR breaks <span class="text-ink">apps</span>.
+        </p>
+
+        <p class="text-sm leading-relaxed text-muted">
+          Moving 99 files across Flux Kustomizations on a live cluster without downtime requires respecting
+          how Flux garbage collection works. First, I put permanent seatbelts on everything stateful:
+          <span class="text-ink">kustomize.toolkit.fluxcd.io/<wbr />prune: disabled</span> on every root child
+          Kustomization, critical SOPS secrets, stateful <span class="text-ink">HelmRelease</span>s, plus
+          global Kustomize patches covering <span class="text-ink">Namespace</span>,
+          <span class="text-ink">PersistentVolumeClaim</span>, CNPG <span class="text-ink">Cluster</span>,
+          <span class="text-ink">Certificate</span>, <span class="text-ink">IPAddressPool</span>, and
+          <span class="text-ink">L2Advertisement</span> (plus <span class="text-ink">helm.sh/resource-policy: keep</span>
+          on Helm-managed PVCs).
+        </p>
+
+        <p class="text-sm leading-relaxed text-muted">
+          Even with those guards, non-stateful resources (ConfigMaps, Deployments, IngressRoutes, Services)
+          still get pruned the moment they disappear from a shrinking Kustomization's inventory. So every live
+          migration ran as a strict two-phase handoff:
+        </p>
+
+        <pre class="bg-bg border border-hairline rounded-[2px] p-4 text-[11px] leading-relaxed text-ink overflow-x-auto"><code># Phase 1 (shrinking Kustomization):
+# 1. Suspend the shrinking Kustomization (avoids stale prune=true)
+flux suspend ks apps -n flux-system
+
+# 2. Merge Phase 1 (spec.prune: false), then reconcile root
+flux reconcile ks flux-system --with-source
+kubectl -n flux-system get ks apps \
+  -o custom-columns=NAME:.metadata.name,PRUNE:.spec.prune,\
+SUSPEND:.spec.suspend
+
+# 3. Resume and verify all waves adopt ownership (READY=True)
+flux resume ks apps -n flux-system
+flux get ks -n flux-system
+
+# Phase 2: 2-line follow-up flipping spec.prune: true back on</code></pre>
+
+        <p class="text-sm leading-relaxed text-muted">
+          To clean up the last bit of wave duplication, I extracted the shared 57-line Flux
+          Kustomization patch block into <span class="text-ink">clusters/<wbr />homelab/<wbr />infrastructure/<wbr />flux-defaults-patch.yaml</span>
+          and moving <span class="text-ink">authentik-postgres</span> and <span class="text-ink">grafana-postgres</span>
+          <span class="text-ink">PodMonitor</span>s out of CNPG's <span class="text-ink">enablePodMonitor</span>
+          flag into declarative manifests under <span class="text-ink">infra-configs</span> (using a
+          <span class="text-ink">-metrics</span> suffix so CNPG garbage-collecting its old operator-owned
+          <span class="text-ink">PodMonitor</span> never raced with Flux).
+        </p>
+      </section>
+
+      <!-- 03: K3S CRD WARS -->
+      <section
+        id="crd-wars"
+        class="tui-box relative border border-hairline rounded-[2px] px-6 py-7 md:px-8 md:py-8 scroll-mt-24 space-y-4"
+      >
+        <span class="tui-legend absolute -top-2.5 left-4 bg-bg px-2 text-xs text-cyan tracking-wide">
+          03 / k3s crd ownership wars
+        </span>
+
+        <p class="text-sm leading-relaxed text-ink/90">
+          GitOps drift gets genuinely weird when two controllers fight over the same CRDs. A live cluster
+          audit uncovered two silent tug-of-wars between k3s server addons and Flux HelmReleases:
+          <span class="text-ink">Addon/kube-system/metallb-crds</span>
+          (<span class="text-ink">/<wbr />var/<wbr />lib/<wbr />rancher/<wbr />k3s/<wbr />server/<wbr />manifests/<wbr />metallb-crds.yaml</span>) was fighting
+          Flux's <span class="text-ink">HelmRelease/<wbr />metallb-system/<wbr />metallb</span>
+          (<span class="text-ink">crds.enabled: true</span>), and an orphaned
+          <span class="text-ink">HelmChart/<wbr />kube-system/<wbr />snapshot-controller-crd</span> (v8.6.0) was colliding
+          with Flux's <span class="text-ink">snapshot-controller</span> (v8.7.0).
+        </p>
+
+        <p class="text-sm leading-relaxed text-muted">
+          Here is the trap that ruins weekends: you cannot just delete
+          <span class="text-ink">metallb-crds.yaml</span> or run <span class="text-ink">kubectl delete helmchart</span>.
+          k3s's addon controller tracks ownership via <span class="text-ink">objectset.rio.cattle.io/*</span>
+          annotations; remove the manifest file first and k3s helpfully deletes every MetalLB CRD, taking all
+          your <span class="text-ink">IPAddressPool</span>s and LAN VIPs down with it. Likewise, deleting a
+          k3s <span class="text-ink">HelmChart</span> while its finalizer is still attached spawns a
+          <span class="text-ink">helm uninstall</span> job.
+        </p>
+
+        <pre class="bg-bg border border-hairline rounded-[2px] p-4 text-[11px] leading-relaxed text-ink overflow-x-auto"><code># 1. Strip k3s objectset annotations BEFORE touching the manifest file
+for crd in \
+  bfdprofiles.metallb.io \
+  bgpadvertisements.metallb.io \
+  bgppeers.metallb.io \
+  communities.metallb.io \
+  ipaddresspools.metallb.io \
+  l2advertisements.metallb.io \
+  servicel2statuses.metallb.io; do
+  kubectl annotate crd "$crd" \
+    objectset.rio.cattle.io/applied- objectset.rio.cattle.io/id- \
+    objectset.rio.cattle.io/owner-gvk- objectset.rio.cattle.io/owner-name- \
+    objectset.rio.cattle.io/owner-namespace-
+  kubectl label crd "$crd" objectset.rio.cattle.io/hash-
+done
+
+# 2. Strip finalizer so k3s skips helm uninstall on VolumeSnapshot CRDs
+kubectl patch helmchart snapshot-controller-crd -n kube-system \
+  --type=merge -p '{"metadata":{"finalizers":[]}}'
+kubectl delete helmchart snapshot-controller-crd -n kube-system</code></pre>
+
+        <p class="text-sm leading-relaxed text-muted">
+          Once decoupled, I added <span class="text-ink">metallb-crds.yaml</span> to the
+          <span class="text-ink">.skip</span> touch loop in <span class="text-ink">ansible/update_nodes.yml</span>
+          right alongside <span class="text-ink">coredns.yaml</span> and
+          <span class="text-ink">rke2-snapshots.yaml</span> (k3s refuses to re-apply any bundled manifest
+          with a sibling <span class="text-ink">.skip</span> file during upgrades), moved the old manifest off
+          <span class="text-ink">minipc-1..3</span>, and ran
+          <span class="text-ink">flux reconcile helmrelease metallb -n metallb-system --force</span>.
+          Flux is now the single owner of those CRDs across every k3s upgrade.
+        </p>
+      </section>
+
+      <!-- 04: WHY AUTO-ROLLBACK HURTS -->
+      <section
+        id="auto-rollback"
+        class="tui-box relative border border-hairline rounded-[2px] px-6 py-7 md:px-8 md:py-8 scroll-mt-24 space-y-4"
+      >
+        <span class="tui-legend absolute -top-2.5 left-4 bg-bg px-2 text-xs text-cyan tracking-wide">
+          04 / why auto-rollback hurts
+        </span>
+
+        <p class="text-sm leading-relaxed text-ink/90">
+          Automatic Helm rollback sounds comforting until you trace what actually happens to a stateful app
+          during a slow upgrade. Suppose Authentik, Immich, Mealie, n8n, or Longhorn starts an upgrade, runs
+          a forward-only database schema migration or storage format change, and hits a 5-minute Helm timeout
+          while pulling images or warming caches.
+        </p>
+
+        <p class="text-sm leading-relaxed text-muted">
+          With Flux's <span class="text-ink">RemediateOnFailure</span> +
+          <span class="text-ink">remediateLastFailure: true</span>, Flux automatically executes
+          <span class="text-ink">helm rollback</span>, downgrading the application binary against a database
+          schema that already moved forward. Now you have a crashlooping app running old code against a new
+          schema, which is strictly worse than leaving the failed upgrade parked in place.
+        </p>
+
+        <pre class="bg-bg border border-hairline rounded-[2px] p-4 text-[11px] leading-relaxed text-ink overflow-x-auto"><code># clusters/homelab/infrastructure/kustomization.yaml
+spec:
+  timeout: 15m0s
+  driftDetection:
+    mode: enabled
+  upgrade:
+    cleanupOnFail: true
+    crds: CreateReplace
+    # Never auto-rollback: forward-only DB/storage migrations make a
+    # rollback against an already-migrated schema riskier than a
+    # stuck upgrade. Retry the upgrade instead and alert on failure.
+    strategy:
+      name: RetryOnFailure
+      retryInterval: 10m</code></pre>
+
+        <p class="text-sm leading-relaxed text-muted">
+          I switched every <span class="text-ink">HelmRelease</span> globally to
+          <span class="text-ink">RetryOnFailure</span> with a <span class="text-ink">10m</span> retry
+          interval, raised <span class="text-ink">HelmRelease</span> timeouts from
+          <span class="text-ink">5m0s</span> to <span class="text-ink">15m0s</span>, and raised parent
+          Kustomization timeouts from <span class="text-ink">10m0s</span> to <span class="text-ink">20m0s</span>
+          so <span class="text-ink">wait: true</span> health checks always outlast a slow Helm upgrade.
+          Transient image pull or migration hiccups self-heal on retry; real regressions stay cleanly
+          <span class="text-ink">Ready=False</span> and fire <span class="text-ink">FluxReconciliationFailure</span> so I can fix forward in Git or run <span class="text-ink">helm rollback</span> manually
+          only after checking the schema. Setting <span class="text-ink">cleanupOnFail: true</span> only
+          tidies newly created resources from a failed release attempt without running
+          <span class="text-ink">helm rollback</span> against the previous version.
+        </p>
+      </section>
+
+      <!-- 05: CI GUARDS & 3-NODE KIND -->
+      <section
+        id="kind-ci"
+        class="tui-box relative border border-hairline rounded-[2px] px-6 py-7 md:px-8 md:py-8 scroll-mt-24 space-y-4"
+      >
+        <span class="tui-legend absolute -top-2.5 left-4 bg-bg px-2 text-xs text-cyan tracking-wide">
+          05 / ci guards &amp; 3-node kind smoke tests
+        </span>
+
+        <p class="text-sm leading-relaxed text-ink/90">
+          A wave architecture only stays clean if CI stops you from slipping a
+          <span class="text-ink">ServiceMonitor</span> or CNPG <span class="text-ink">Cluster</span> back
+          into a foundation folder six months later. I added two structural invariants to
+          <span class="text-ink">scripts/validate.sh</span> right after strict <span class="text-ink">kubeconform</span>
+          schema validation: <span class="text-ink">validate_foundation_waves</span> blocks any non-core,
+          non-Flux CustomResource inside <span class="text-ink">infrastructure/<wbr />{sources,<wbr />network,<wbr />storage,<wbr />controllers}</span>,
+          and <span class="text-ink">validate_configs_no_releases</span> blocks any
+          <span class="text-ink">HelmRelease</span>, workload, or CNPG <span class="text-ink">Cluster</span>
+          from sneaking into <span class="text-ink">infrastructure/configs</span>.
+        </p>
+
+        <pre class="bg-bg border border-hairline rounded-[2px] p-4 text-[11px] leading-relaxed text-ink overflow-x-auto"><code># scripts/validate.sh: fail if a CRD consumer lands in a foundation wave
+validate_foundation_waves() {
+  for dir in \
+    infrastructure/sources \
+    infrastructure/network \
+    infrastructure/storage \
+    infrastructure/controllers; do
+    bad="$(kustomize build "${root_dir}/${dir}" "${kustomize_flags[@]}" \
+      | yq -N 'select(.apiVersion != "v1" and .apiVersion != "apps/v1"
+        and .apiVersion != "batch/v1" and .apiVersion != "policy/v1"
+        and .apiVersion != "rbac.authorization.k8s.io/v1"
+        and .apiVersion != "networking.k8s.io/v1"
+        and (.apiVersion | test("^.*\\.fluxcd\\.io/") | not))
+        | .apiVersion + "/" + .kind + "/" + .metadata.name')"
+    if [[ -n "${bad}" ]]; then
+      echo "ERROR - Forbidden CR in ${dir}: ${bad}" >&amp;2
+      exit 1
+    fi
+  done
+}</code></pre>
+
+        <p class="text-sm leading-relaxed text-muted">
+          Static YAML linting still cannot catch live CRD timing races, webhook startups, or Helm template
+          breakage. For that, <span class="text-ink">.github/workflows/e2e.yaml</span> and
+          <span class="text-ink">scripts/e2e.sh</span> (running the exact same harness locally and in CI) boot
+          an ephemeral 3-node <span class="text-ink">kind</span> cluster (<span class="text-ink">1 control-plane + 2 workers</span>
+          labeled with both <span class="text-ink">is-minipc: true</span> and <span class="text-ink">is-rpi: true</span>
+          in <span class="text-ink">.github/kind/e2e.yaml</span>). The harness mints an ephemeral SOPS Age
+          key and eight synthetic dummy secrets so it never needs real cluster keys, installs
+          <span class="text-ink">flux-operator</span> with a 3-attempt retry loop, waits for MetalLB's
+          <span class="text-ink">metallb-webhook-service</span> <span class="text-ink">EndpointSlice</span>
+          to go ready, and reconciles all eight <span class="text-ink">infra-*</span> waves end-to-end before
+          smoke-testing Prometheus, Grafana Postgres (<span class="text-ink">database: ok</span>), Loki,
+          Blocky, Traefik, and Zot.
+        </p>
+
+        <p class="text-sm leading-relaxed text-muted">
+          If a future refactor reintroduces a cold-bootstrap CRD race, <span class="text-ink">kind</span>
+          catches it on an ephemeral GitHub runner instead of during a bare-metal disaster recovery rebuild.
+        </p>
+      </section>
+
+      <!-- Footer -->
+      <footer class="pt-6 border-t border-hairline flex flex-wrap items-center justify-between gap-4 text-xs text-muted">
+        <span>Marcin Jurczak &middot; Gda&#324;sk, Poland</span>
+        <div class="flex flex-wrap items-center gap-4">
+          <a href="/" class="hover:text-cyan transition-colors">[cd ~ / home]</a>
+          <a href="/blog/homelab" class="hover:text-cyan transition-colors">[overview: 7-node homelab]</a>
+          <a href="https://cv.jurczak.site/" target="_blank" rel="noopener noreferrer" class="hover:text-cyan transition-colors">[cv &nearr;]</a>
+          <a href="https://github.com/marcinjurczak/homelab" target="_blank" rel="noopener noreferrer" class="hover:text-cyan transition-colors">[homelab &nearr;]</a>
+        </div>
+      </footer>
+    </main>
+  </div>
+</body>
+</html>
