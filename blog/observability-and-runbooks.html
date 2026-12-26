@@ -174,10 +174,10 @@
         </h1>
 
         <p class="mt-3 text-sm leading-relaxed text-muted">
-          Deploying <span class="text-ink">kube-prometheus-stack</span>, Grafana, Loki, Alloy, and Gatus feels
-          like checking the observability box. Then you audit what is actually scraped, what is routed to
-          <span class="text-ink">null</span>, and which runbook commands still work on the live cluster, and
-          find out your monitoring stack has been quietly lying to you.
+          Deploying <span class="text-ink">kube-prometheus-stack</span>, Grafana, Loki, Alloy, and Gatus is
+          the easy part. Auditing what is actually scraped, which alerts route straight to
+          <span class="text-ink">null</span>, and which runbook commands still work on the live cluster is
+          where you find out your monitoring stack has been lying to you.
         </p>
 
         <div class="mt-5 pt-4 border-t border-hairline flex flex-wrap items-center gap-x-5 gap-y-2 text-xs">
@@ -189,7 +189,7 @@
           >
             [github.com/marcinjurczak/homelab/runbooks &nearr;]
           </a>
-          <span class="text-subtle">PRs #78, #114, #121&ndash;#124, #153, #167&ndash;#169, #176, #180, #182</span>
+          <span class="text-subtle">Prometheus &middot; Loki &middot; Alloy &middot; Gatus &middot; 16 runbooks</span>
         </div>
       </header>
 
@@ -206,8 +206,8 @@
 
         <p class="text-sm leading-relaxed text-ink/90">
           A green HelmRelease only proves pods started. When I audited Prometheus targets, Alertmanager routes,
-          Loki streams, and Grafana panels against the live 7-node k3s cluster across PRs #114, #122, #124, #153,
-          and #180, four categories of silent failures jumped straight off the screen.
+          Loki streams, and Grafana panels against the live 7-node k3s cluster, four categories of blind spots
+          jumped straight off the screen.
         </p>
 
         <p class="text-sm leading-relaxed text-muted">
@@ -217,13 +217,13 @@
           <span class="text-ink">kube-prometheus-stack</span> ServiceMonitors scraped the same
           <span class="text-ink">apiserver_*</span> and <span class="text-ink">etcd_*</span> metrics over and
           over under four different jobs. That inflated TSDB head series and corrupted the API Server Request p99
-          panel until PR #122 added <span class="text-ink">metricRelabelings</span> drop rules on
+          panel until I added <span class="text-ink">metricRelabelings</span> drop rules on
           <span class="text-ink">kubeControllerManager</span>, <span class="text-ink">kubeScheduler</span>,
           <span class="text-ink">kubeProxy</span>, and <span class="text-ink">kubelet</span> while scoping the
           panel to <span class="text-ink">job="apiserver"</span>.
         </p>
 
-        <pre class="bg-bg border border-hairline rounded-[2px] p-4 text-[11px] leading-relaxed text-ink overflow-x-auto"><code># infrastructure/observability/kube-prometheus-stack/release.yaml (PR #122)
+        <pre class="bg-bg border border-hairline rounded-[2px] p-4 text-[11px] leading-relaxed text-ink overflow-x-auto"><code># infrastructure/observability/kube-prometheus-stack/release.yaml
 kubeScheduler:
   endpoints: [192.168.0.241, 192.168.0.242, 192.168.0.243]
   serviceMonitor:
@@ -234,38 +234,49 @@ kubeScheduler:
           controller_runtime|\
           rest_client_request_duration_seconds_bucket)_.*"</code></pre>
 
-        <p class="text-sm leading-relaxed text-muted">
-          <span class="text-ink font-semibold">NetworkPolicies and selectors quietly dropping metrics:</span>
-          Tightening network isolation had blocked Prometheus from scraping Zot on TCP 5000 and blocked Flux's
-          <span class="text-ink">notification-controller</span> from posting Grafana deploy annotations on TCP
-          3000 (PR #114). Worse, the moment the Zot <span class="text-ink">ServiceMonitor</span> went live,
-          <span class="text-ink">TargetDown</span> fired with <span class="text-ink">HTTP 401 Unauthorized</span>:
-          Zot v2.1.23's <span class="text-ink">MetricsAuthzHandler</span> blocks anonymous
-          <span class="text-ink">/metrics</span> whenever <span class="text-ink">http.accessControl</span> is
-          configured unless you explicitly add <span class="text-ink">metrics.anonymousPolicy: ["read"]</span>
-          (PR #124). Meanwhile, <span class="text-ink">apps/n8n/servicemonitor.yaml</span> matched a nonexistent
-          <span class="text-ink">app.kubernetes.io/component: main</span> label (zero targets scraped), and
-          <span class="text-ink">TraefikServiceHigh5xxRate</span> grouped by <span class="text-ink">service</span>
-          (which Prometheus overwrote to <span class="text-ink">traefik-metrics</span> because
-          <span class="text-ink">honorLabels: false</span> renames the scraped label!) instead of
-          <span class="text-ink">exported_service</span> across 24 real backend services (PR #153).
-        </p>
-
-        <p class="text-sm leading-relaxed text-muted">
-          <span class="text-ink font-semibold">OS-split journald logs and lying dashboards:</span> On
-          <span class="text-ink">minipc-1..3</span> (Debian 13), systemd writes persistent journals to
-          <span class="text-ink">/var/log/journal</span>, while <span class="text-ink">rpi*</span> nodes
-          (Debian 12) write volatile journals to <span class="text-ink">/run/log/journal</span>. Alloy was
-          quietly missing k3s, etcd, and sshd host logs on all three control-plane nodes until PR #153 configured
-          explicit readers for both paths. In PR #180's audit of four Grafana dashboards, I also found 24
-          concrete bugs: <span class="text-ink">etcd Leader Changes (24h)</span> used
-          <span class="text-ink">sum(...)</span> across three <span class="text-ink">minipc</span> nodes
-          (3x-inflating a single election straight into red), Blocky's two replicas doubled every denylist
-          counter, and <span class="text-ink">FluxResourceSuspended</span> had been sitting at
-          <span class="text-ink">severity: info</span>, silently swallowed by Alertmanager's
-          <span class="text-ink">"null"</span> receiver (raised to <span class="text-ink">warning</span> in
-          PR #153).
-        </p>
+        <ul class="space-y-2.5 text-sm text-muted list-disc pl-5">
+          <li>
+            <span class="text-ink font-semibold">NetworkPolicies blocking observability:</span>
+            Tightening network isolation blocked Prometheus from scraping Zot on TCP 5000 and blocked Flux's
+            <span class="text-ink">notification-controller</span> from posting Grafana deploy annotations on TCP 3000.
+          </li>
+          <li>
+            <span class="text-ink font-semibold">Zot returning 401 on /metrics:</span>
+            The moment the Zot <span class="text-ink">ServiceMonitor</span> went live,
+            <span class="text-ink">TargetDown</span> fired with <span class="text-ink">HTTP 401 Unauthorized</span>
+            because Zot v2.1.23's <span class="text-ink">MetricsAuthzHandler</span> locks
+            <span class="text-ink">/metrics</span> whenever <span class="text-ink">http.accessControl</span> is
+            enabled unless you explicitly add <span class="text-ink">metrics.anonymousPolicy: ["read"]</span>.
+          </li>
+          <li>
+            <span class="text-ink font-semibold">Broken selectors and overwritten labels:</span>
+            <span class="text-ink">apps/n8n/servicemonitor.yaml</span> matched a nonexistent
+            <span class="text-ink">app.kubernetes.io/component: main</span> label (zero targets scraped), and
+            <span class="text-ink">TraefikServiceHigh5xxRate</span> grouped by <span class="text-ink">service</span>
+            (which Prometheus overwrote to <span class="text-ink">traefik-metrics</span> because
+            <span class="text-ink">honorLabels: false</span> renames the scraped label!) instead of
+            <span class="text-ink">exported_service</span> across 24 real backend services.
+          </li>
+          <li>
+            <span class="text-ink font-semibold">Debian 12 vs. 13 journald split:</span>
+            <span class="text-ink">minipc-1..3</span> (Debian 13) write persistent journals to
+            <span class="text-ink">/var/log/journal</span>, while <span class="text-ink">rpi*</span> nodes
+            (Debian 12) write volatile journals to <span class="text-ink">/run/log/journal</span>. Alloy was
+            missing <span class="text-ink">k3s</span>, <span class="text-ink">etcd</span>, and
+            <span class="text-ink">sshd</span> host logs on all three control-plane nodes until I configured
+            explicit readers for both paths.
+          </li>
+          <li>
+            <span class="text-ink font-semibold">Lying dashboards and swallowed alerts:</span>
+            Auditing four Grafana dashboards turned up 24 concrete bugs:
+            <span class="text-ink">etcd Leader Changes (24h)</span> used <span class="text-ink">sum(...)</span>
+            across three <span class="text-ink">minipc</span> nodes (3x-inflating a single election straight into
+            red), Blocky's two replicas doubled every denylist counter, and
+            <span class="text-ink">FluxResourceSuspended</span> sat at <span class="text-ink">severity: info</span>,
+            routed straight into Alertmanager's <span class="text-ink">"null"</span> receiver until I raised it to
+            <span class="text-ink">warning</span>.
+          </li>
+        </ul>
       </section>
 
       <!-- 02: WATCHDOG & SELF-MONITORING -->
@@ -279,16 +290,15 @@ kubeScheduler:
 
         <p class="text-sm leading-relaxed text-ink/90">
           When Prometheus or Alertmanager dies silently, you get zero alerts, which looks identical to a healthy
-          cluster. First, PR #78 wired Flux control-plane metrics via <span class="text-ink">PodMonitor/flux-controllers</span>
+          cluster. First, I wired Flux control-plane metrics via <span class="text-ink">PodMonitor/flux-controllers</span>
           and <span class="text-ink">PrometheusRule/flux-alerts</span> so GitOps failures still alert even if
-          Flux's <span class="text-ink">notification-controller</span> or Discord breaks. (Bonus gotcha from
-          PR #78: Flux v2.10's <span class="text-ink">Alert</span> CRD rejects <span class="text-ink">FluxInstance</span>
+          Flux's <span class="text-ink">notification-controller</span> or Discord breaks. (Bonus gotcha: Flux v2.10's <span class="text-ink">Alert</span> CRD rejects <span class="text-ink">FluxInstance</span>
           in <span class="text-ink">eventSources</span>, so <span class="text-ink">FluxInstanceNotReady</span>
           had to live in Prometheus instead.)
         </p>
 
         <p class="text-sm leading-relaxed text-muted">
-          Next, PR #121 built a real deadman switch: Alertmanager routes Prometheus's always-firing
+          Next, I built a real deadman switch: Alertmanager routes Prometheus's always-firing
           <span class="text-ink">Watchdog</span> alert every 5 minutes to a Gatus
           <span class="text-ink">external-endpoints</span> heartbeat (<span class="text-ink">prometheus-watchdog</span>)
           with a 15-minute TTL. If heartbeats stop arriving, Gatus fires out-of-band alerts to both Gotify and
@@ -306,20 +316,20 @@ monitoring_prometheus-watchdog/external?success=true
           └── Missing heartbeat &gt; 15m ──► Gotify + Discord deadman alert</code></pre>
 
         <p class="text-sm leading-relaxed text-muted">
-          And yes, I broke Gatus deploying it. In PR #121, I merged the declarative Gatus endpoint referencing
+          And yes, I broke Gatus deploying it. I merged the declarative Gatus endpoint referencing
           <span class="text-ink">token: $${WATCHDOG_TOKEN}</span> (double <span class="text-ink">$$</span> so
           Flux <span class="text-ink">postBuild</span> leaves <span class="text-ink">${WATCHDOG_TOKEN}</span>
           intact for Gatus runtime expansion) while deferring secret creation to a post-merge step. Within
           minutes, both Gatus ReplicaSets went straight into <span class="text-ink">CrashLoopBackOff</span>:
           <span class="text-ink">panic: error parsing config: invalid external endpoint monitoring_prometheus-watchdog:
-          you must specify a token for each external endpoint</span>. PR #123 landed twelve minutes later with
+          you must specify a token for each external endpoint</span>. Twelve minutes later, I merged
           SOPS-encrypted <span class="text-ink">gatus-watchdog-secret.yaml</span> and
           <span class="text-ink">watchdog-secret.yaml</span> sharing a 32-byte hex token. Lesson learned:
           secrets land before or alongside the config that references them, never after.
         </p>
 
         <p class="text-sm leading-relaxed text-muted">
-          To close the rest of the self-monitoring loop, PRs #121 and #153 also extended Prometheus and Loki
+          To close the rest of the self-monitoring loop, I also extended Prometheus and Loki
           retention from 72h/120h to 336h (14 days, 24 GB cap on Prometheus), switched Alloy from API-server
           pod tailing to direct <span class="text-ink">/var/log/pods</span> file tailing, and added alerts on
           the observability pipeline itself: <span class="text-ink">LokiChunkFlushFailures</span>,
@@ -347,12 +357,12 @@ monitoring_prometheus-watchdog/external?success=true
 
         <p class="text-sm leading-relaxed text-muted">
           Longhorn already exports SMART attributes via <span class="text-ink">longhorn_disk_health</span> and
-          <span class="text-ink">longhorn_<wbr />disk_<wbr />health_<wbr />attribute_<wbr />raw</span>. In PR #176, I wired four hardware
+          <span class="text-ink">longhorn_<wbr />disk_<wbr />health_<wbr />attribute_<wbr />raw</span>. I wired four hardware
           endurance alerts into <span class="text-ink">platform-alerts.yaml</span> and verified every PromQL
           expression directly against live Prometheus:
         </p>
 
-        <pre class="bg-bg border border-hairline rounded-[2px] p-4 text-[11px] leading-relaxed text-ink overflow-x-auto"><code># .../kube-prometheus-stack/platform-alerts.yaml (PR #176)
+        <pre class="bg-bg border border-hairline rounded-[2px] p-4 text-[11px] leading-relaxed text-ink overflow-x-auto"><code># .../kube-prometheus-stack/platform-alerts.yaml
 - alert: LonghornNVMeWearHigh
   expr: &gt;-
     max by (node, disk) (
@@ -388,7 +398,7 @@ monitoring_prometheus-watchdog/external?success=true
           means evacuate now. Paired with <span class="text-ink">LonghornDiskUnhealthy</span>
           (<span class="text-ink">longhorn_disk_health == 0</span>) and <span class="text-ink">smartctl -a /dev/nvme0n1</span>
           plus eviction steps in <span class="text-ink">runbooks/<wbr />longhorn-degraded-volume.md</span>, a worn
-          drive now triggers a calm daytime replacement instead of a midnight rebuild. In PR #182, I applied the
+          drive now triggers a calm daytime replacement instead of a midnight rebuild. I applied the
           same zero-false-positive principle to backup alerts (<span class="text-ink">CNPGWalArchivingFailing</span>,
           <span class="text-ink">CNPGBackupJobFailed</span>, <span class="text-ink">LonghornBackupFailed</span>,
           <span class="text-ink">LonghornRecurringJobFailed</span>) and lowered Blocky's LAN
@@ -408,7 +418,7 @@ monitoring_prometheus-watchdog/external?success=true
         <p class="text-sm leading-relaxed text-ink/90">
           When you click a <span class="text-ink">runbook_url</span> half-asleep at 03:00, a stale label
           selector or wrong node name is worse than no runbook at all. Testing every existing runbook command
-          verbatim against the live cluster in PR #167 caught an uncomfortable pile of silent landmines:
+          verbatim against the live cluster caught an uncomfortable pile of landmines:
         </p>
 
         <div class="overflow-x-auto">
@@ -417,7 +427,7 @@ monitoring_prometheus-watchdog/external?success=true
               <tr class="border-b border-hairline text-muted">
                 <th class="py-2 pr-4 font-semibold">Runbook</th>
                 <th class="py-2 pr-4 font-semibold">Broken Command / Trap Found</th>
-                <th class="py-2 font-semibold">Live-Verified Fix (PR #167)</th>
+                <th class="py-2 font-semibold">Live-Verified Fix</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-hairline/60 text-muted">
@@ -451,7 +461,7 @@ monitoring_prometheus-watchdog/external?success=true
         </div>
 
         <p class="text-sm leading-relaxed text-muted">
-          Beyond fixing commands, PRs #167 and #168 split the overloaded logging runbook into three
+          Beyond fixing commands, I split the overloaded logging runbook into three
           single-failure-mode documents (<span class="text-ink">logging-pipeline-degraded.md</span>,
           <span class="text-ink">observability-self-monitoring-degraded.md</span>, and
           <span class="text-ink">zot-registry-degraded.md</span>), added five missing Prometheus alerts
@@ -488,12 +498,12 @@ monitoring_prometheus-watchdog/external?success=true
         <p class="text-sm leading-relaxed text-ink/90">
           Good intentions do not survive six months of midnight hotfixes. If CI lets you merge a new
           <span class="text-ink">PrometheusRule</span> without updating its runbook, or add a runbook without
-          indexing it, drift is guaranteed. In PRs #153 and #169, I turned runbook hygiene into a hard merge
+          indexing it, drift is guaranteed. I turned runbook hygiene into a hard merge
           gate inside <span class="text-ink">scripts/validate.sh</span> and wired
           <span class="text-ink">runbooks/**</span> into <span class="text-ink">.github/workflows/test.yaml</span>.
         </p>
 
-        <pre class="bg-bg border border-hairline rounded-[2px] p-4 text-[11px] leading-relaxed text-ink overflow-x-auto"><code># scripts/validate.sh (PR #169): alert-to-runbook parity &amp; freshness
+        <pre class="bg-bg border border-hairline rounded-[2px] p-4 text-[11px] leading-relaxed text-ink overflow-x-auto"><code># scripts/validate.sh: alert-to-runbook parity &amp; freshness
 while IFS='|' read -r alert_name url; do
   rel_path="${url#"https://github.com/marcinjurczak/homelab/blob/main/"}"
   if [[ ! -f "${root_dir}/${rel_path}" ]]; then
@@ -521,15 +531,14 @@ grep -Eq '^\*\*Last verified\*\*: [0-9]{4}-[0-9]{2}-[0-9]{2}' "${file}"</code></
           <span class="text-ink">etcdNoLeader</span>. Every custom alert must point to an existing file under
           <span class="text-ink">runbooks/</span>, that file must explicitly mention the exact alert name,
           every runbook must appear in <span class="text-ink">runbooks/README.md</span>, and every runbook must
-          declare a <span class="text-ink">**Last verified**: YYYY-MM-DD</span> header. PR #180 extended the
-          same approach to Grafana dashboards with <span class="text-ink">validate_grafana_dashboards</span>
+          declare a <span class="text-ink">**Last verified**: YYYY-MM-DD</span> header. I extended the same approach to Grafana dashboards with <span class="text-ink">validate_grafana_dashboards</span>
           checking Flux <span class="text-ink">substitute: disabled</span> annotations, JSON validity, unique
           UIDs, and verifying all 206 dashboard PromQL expressions with <span class="text-ink">promtool</span>.
         </p>
 
         <p class="text-sm leading-relaxed text-muted">
-          Now an alert cannot ship without a matching procedure, and a broken dashboard or silent scrape target
-          has a much harder time hiding until 03:00.
+          Now an alert cannot ship without a matching procedure, and a broken dashboard or dead scrape target
+          fails CI instead of waiting until 03:00 to announce itself.
         </p>
       </section>
 
