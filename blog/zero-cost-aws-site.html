@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="en" class="dark scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'"
+  />
+  <title>Pushing AWS Security and IaC to $0.00/month for a Personal Site - Marcin Jurczak</title>
+  <meta
+    name="description"
+    content="How jurczak.live runs private S3 OAC, CloudFront Flat-Rate FREE with bundled WAFv2, split keyless GitHub OIDC roles, $1 cost guardrails, and a 16 KB CSS bundle at strictly $0.00/month."
+  />
+  <link rel="canonical" href="https://jurczak.live/blog/zero-cost-aws-site" />
+
+  <!-- OpenGraph / Social Card -->
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="jurczak.live" />
+  <meta property="og:url" content="https://jurczak.live/blog/zero-cost-aws-site" />
+  <meta property="og:title" content="Pushing AWS Security and IaC to $0.00/month for a Personal Site" />
+  <meta
+    property="og:description"
+    content="CloudFront Flat-Rate FREE + WAFv2, private S3 OAC SigV4, split keyless OIDC roles, $1 anomaly alerts, honest Trivy ignores, and a 16 KB compiled CSS bundle."
+  />
+  <meta property="og:image" content="https://jurczak.live/og-image.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Pushing AWS Security and IaC to $0.00/month for a Personal Site" />
+  <meta
+    name="twitter:description"
+    content="CloudFront Flat-Rate FREE + WAFv2, private S3 OAC SigV4, split keyless OIDC roles, $1 anomaly alerts, honest Trivy ignores, and a 16 KB compiled CSS bundle."
+  />
+  <meta name="twitter:image" content="https://jurczak.live/og-image.png" />
+
+  <!-- BlogPosting JSON-LD -->
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "BlogPosting",
+      "headline": "Pushing AWS Security and IaC to $0.00/month for a Personal Site",
+      "author": {
+        "@type": "Person",
+        "name": "Marcin Jurczak",
+        "url": "https://jurczak.live/"
+      },
+      "datePublished": "2026-12-26",
+      "url": "https://jurczak.live/blog/zero-cost-aws-site",
+      "image": "https://jurczak.live/og-image.png"
+    }
+  </script>
+
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="/assets/styles.css" />
+</head>
+<body class="bg-bg text-ink min-h-screen selection:bg-cyan/20 selection:text-cyan">
+
+  <!-- Main Centered Asymmetric Two-Column Container -->
+  <div class="max-w-5xl mx-auto px-6 py-14 md:py-24 flex flex-col md:flex-row gap-12 md:gap-16">
+
+    <!-- LEFT COLUMN: Back Link, Post Meta, Sticky Section TOC -->
+    <aside class="w-full md:w-64 md:sticky md:top-24 self-start shrink-0">
+      <header>
+        <a
+          href="/"
+          class="inline-flex items-center gap-2 text-xs text-muted hover:text-cyan transition-colors"
+        >
+          <span>[&larr; jurczak.live]</span>
+        </a>
+        <p class="mt-5 text-base font-bold tracking-tight text-ink">
+          Marcin Jurczak
+        </p>
+        <p class="mt-1 text-xs text-muted">
+          Site Reliability Engineer
+        </p>
+        <p class="mt-3 text-xs text-subtle">
+          Dec 2026 &middot; ~7 min read
+        </p>
+      </header>
+
+      <!-- Vertical Table of Contents (pure HTML anchor navigation, zero JS) -->
+      <nav aria-label="Article sections" class="mt-10 space-y-2.5 text-sm">
+        <a
+          href="#edge-trap"
+          class="group flex items-center gap-3 text-muted hover:text-ink transition-colors duration-150"
+        >
+          <span class="text-cyan text-xs">01</span>
+          <span class="text-subtle">/</span>
+          <span>the $0.00 edge trap</span>
+        </a>
+        <a
+          href="#split-oidc"
+          class="group flex items-center gap-3 text-muted hover:text-ink transition-colors duration-150"
+        >
+          <span class="text-subtle group-hover:text-cyan text-xs">02</span>
+          <span class="text-subtle">/</span>
+          <span>split keyless oidc</span>
+        </a>
+        <a
+          href="#budgets-trivy"
+          class="group flex items-center gap-3 text-muted hover:text-ink transition-colors duration-150"
+        >
+          <span class="text-subtle group-hover:text-cyan text-xs">03</span>
+          <span class="text-subtle">/</span>
+          <span>budgets &amp; trivy</span>
+        </a>
+        <a
+          href="#killing-cdn-bloat"
+          class="group flex items-center gap-3 text-muted hover:text-ink transition-colors duration-150"
+        >
+          <span class="text-subtle group-hover:text-cyan text-xs">04</span>
+          <span class="text-subtle">/</span>
+          <span>killing cdn bloat</span>
+        </a>
+        <a
+          href="#clean-urls"
+          class="group flex items-center gap-3 text-muted hover:text-ink transition-colors duration-150"
+        >
+          <span class="text-subtle group-hover:text-cyan text-xs">05</span>
+          <span class="text-subtle">/</span>
+          <span>free clean urls</span>
+        </a>
+      </nav>
+
+      <!-- Quick External Links -->
+      <div class="mt-10 pt-6 border-t border-hairline/60 flex flex-col gap-2 text-xs text-muted">
+        <a
+          href="https://github.com/marcinjurczak/jurczak.live"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="hover:text-cyan transition-colors"
+        >
+          [repo: jurczak.live &nearr;]
+        </a>
+        <a
+          href="https://cv.jurczak.site/"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="hover:text-cyan transition-colors"
+        >
+          [cv.jurczak.site &nearr;]
+        </a>
+      </div>
+    </aside>
+
+    <!-- RIGHT COLUMN: Article Header & Focused TUI Sections -->
+    <main class="flex-1 min-w-0 space-y-10">
+
+      <!-- ARTICLE HEADER -->
+      <header class="tui-box is-focused border border-hairline rounded-[2px] px-6 py-7 md:px-8 md:py-8 bg-surface/60">
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <span class="text-cyan">[aws]</span>
+          <span class="text-lavender">[terraform]</span>
+          <span class="text-cyan">[security]</span>
+          <span class="text-lavender">[finops]</span>
+          <span class="text-subtle ml-auto">2026-12-26</span>
+        </div>
+
+        <h1 class="mt-4 text-xl md:text-2xl font-bold tracking-tight text-ink leading-snug">
+          Pushing AWS Security and IaC to $0.00/month for a Personal Site
+        </h1>
+
+        <p class="mt-3 text-sm leading-relaxed text-muted">
+          Hosting a static portfolio on GitHub Pages takes three clicks. Hosting it on AWS with private S3,
+          WAFv2, split keyless OIDC roles, weekly drift detection, Trivy IaC gates, and strict CSP without
+          letting the monthly bill cross $0.00 is a much better engineering constraint.
+        </p>
+
+        <div class="mt-5 pt-4 border-t border-hairline flex flex-wrap items-center gap-x-5 gap-y-2 text-xs">
+          <a
+            href="https://github.com/marcinjurczak/jurczak.live"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="text-ink hover:text-cyan transition-colors"
+          >
+            [github.com/marcinjurczak/jurczak.live &nearr;]
+          </a>
+          <span class="text-subtle">PRs #1&ndash;#6 &middot; eu-north-1 + us-east-1</span>
+        </div>
+      </header>
+
+      <!-- TODO(marcin): Optional 1-2 sentence personal hook on why you chose AWS over staying on GitHub Pages for jurczak.live (e.g., SAA-C03 practice or wanting real Terraform/OIDC discipline on a public site). -->
+
+      <!-- 01: THE $0.00 EDGE TRAP -->
+      <section
+        id="edge-trap"
+        class="tui-box relative border border-hairline rounded-[2px] px-6 py-7 md:px-8 md:py-8 scroll-mt-24 space-y-4"
+      >
+        <span class="tui-legend absolute -top-2.5 left-4 bg-bg px-2 text-xs text-cyan tracking-wide">
+          01 / the $0.00 edge trap
+        </span>
+
+        <p class="text-sm leading-relaxed text-ink/90">
+          Every static-site-on-AWS tutorial glosses over the same two problems: what happens if a scraper
+          hammers your bucket until your credit card cries, and how much "best-practice" security silently
+          costs $1 to $8 a month per feature. For <span class="text-ink">jurczak.live</span>, I set a hard
+          ceiling of <span class="text-cyan">$0.00/month</span> on AWS and treated every trade-off as a real
+          architecture decision in Terraform.
+        </p>
+
+        <p class="text-sm leading-relaxed text-muted">
+          The centerpiece is AWS's <span class="text-ink">CloudFront Flat-Rate FREE Plan</span>
+          (<span class="text-ink">aws_<wbr />pricingplanmanager_<wbr />subscription</span> with
+          <span class="text-ink">plan_tier = "FREE"</span>, wired in PR #1). Unlike classic pay-as-you-go free
+          tier where an unexpected traffic spike bills your card, the Flat-Rate FREE plan bundles 1M requests/month,
+          100 GB transfer, 5 GB of S3 storage credits, DDoS protection, and an attached
+          <span class="text-ink">AWS WAFv2</span> Web ACL (<span class="text-ink">AWSManagedRulesCommonRuleSet</span>,
+          <span class="text-ink">AWSManagedRulesAmazonIpReputationList</span>, and a 1,000 req/5-min per-IP
+          rate limit) with a hard $0 overage cap.
+        </p>
+
+        <p class="text-sm leading-relaxed text-muted">
+          Then I hit the first non-obvious catch: activating the Flat-Rate FREE plan immediately rejected my
+          custom <span class="text-ink">aws_<wbr />cloudfront_<wbr />response_<wbr />headers_<wbr />policy</span> and refused
+          <span class="text-ink">PriceClass_100</span>. AWS mandates its built-in
+          <span class="text-ink">Managed-SecurityHeadersPolicy</span> and <span class="text-ink">PriceClass_All</span>
+          on Flat-Rate FREE distributions. Instead of tearing out custom headers completely, I gated the custom
+          policy behind <span class="text-ink">count = var.enable_<wbr />cloudfront_<wbr />free_<wbr />plan ? 0 : 1</span> so PAYG
+          users still get it, let CloudFront emit HSTS, <span class="text-ink">X-Content-Type-Options</span>,
+          <span class="text-ink">X-Frame-Options</span>, and <span class="text-ink">Referrer-Policy</span> via
+          the managed policy, and enforced the strict Content-Security-Policy directly in HTML
+          <span class="text-ink">&lt;meta&gt;</span> tags.
+        </p>
+
+        <pre class="bg-bg border border-hairline rounded-[2px] p-4 text-[11px] leading-relaxed text-ink overflow-x-auto"><code>Browser (HTTPS/HTTP3)
+  │
+  ▼
+CloudFront Flat-Rate FREE ($0/mo cap) + WAFv2 (Common, IP Rep, 1k/5m rate limit)
+  ├── Viewer Request: CloudFront Function (clean URLs + /cv -&gt; cv.jurczak.site)
+  ├── Managed-SecurityHeadersPolicy + HTML &lt;meta&gt; strict CSP
+  └── OAC SigV4 (s3:GetObject ONLY, no s3:ListBucket)
+        │
+        ▼
+Private S3 Bucket (eu-north-1, Block Public Access, SSE-S3 AES256, SSE-C blocked)
+  └── Missing key returns 403 -&gt; CloudFront maps 403 &amp; 404 -&gt; /404.html</code></pre>
+
+        <p class="text-sm leading-relaxed text-muted">
+          Two S3 details also tripped me up along the way. First, keeping the bucket genuinely private with
+          Origin Access Control (SigV4, <span class="text-ink">s3:GetObject</span> only, zero
+          <span class="text-ink">s3:ListBucket</span>) means missing paths return HTTP <span class="text-ink">403</span>,
+          not <span class="text-ink">404</span>, leaking raw S3 XML if you forget to map both
+          <span class="text-ink">403</span> and <span class="text-ink">404</span> in
+          <span class="text-ink">custom_error_response</span>. Second, native S3 Terraform state locking
+          (<span class="text-ink">.tflock</span> files) creates and deletes lock objects on every run; on a
+          versioned bucket, those expired delete markers accumulate forever unless you add a
+          <span class="text-ink">cleanup-expired-delete-markers</span> lifecycle rule (PR #1). I also added
+          <span class="text-ink">blocked_encryption_types = ["SSE-C"]</span> alongside free SSE-S3 AES256 to
+          block ransomware-style customer-supplied key uploads, and
+          <span class="text-ink">lifecycle { prevent_destroy = true }</span> on the CloudFront distribution so
+          a bad refactor never breaks the external Cloudflare CNAME target.
+        </p>
+      </section>
+
+      <!-- 02: SPLIT KEYLESS OIDC -->
+      <section
+        id="split-oidc"
+        class="tui-box relative border border-hairline rounded-[2px] px-6 py-7 md:px-8 md:py-8 scroll-mt-24 space-y-4"
+      >
+        <span class="tui-legend absolute -top-2.5 left-4 bg-bg px-2 text-xs text-cyan tracking-wide">
+          02 / split keyless oidc
+        </span>
+
+        <p class="text-sm leading-relaxed text-ink/90">
+          Most personal AWS repos either paste static IAM keys into GitHub Secrets or grant one OIDC role
+          <span class="text-ink">AdministratorAccess</span> and call it a day. Both defeat the point of
+          least privilege. In <span class="text-ink">infra/github_oidc.tf</span> (PR #3, extended in PRs #5
+          and #6), CI is split into two completely separate keyless OIDC roles, and neither one can run
+          <span class="text-ink">terraform apply</span>.
+        </p>
+
+        <p class="text-sm leading-relaxed text-muted">
+          The deploy role (<span class="text-ink">portfolio-github-actions-deploy</span>) only trusts the
+          GitHub <span class="text-ink">production</span> environment and embeds immutable numeric
+          <span class="text-ink">github_repository_owner_id</span> and <span class="text-ink">github_repository_id</span>
+          values directly in the OIDC <span class="text-ink">sub</span> claim
+          (<span class="text-ink">repo:owner@owner_id/<wbr />repo@repo_id</span>) rather than trusting a mutable
+          <span class="text-ink">owner/repo</span> string (guarded by a Terraform
+          <span class="text-ink">check "github_oidc_id_pairing"</span> block so you cannot accidentally set
+          one without the other). Its policy allows <span class="text-ink">s3:PutObject</span> strictly on
+          enumerated site paths (zero <span class="text-ink">s3:DeleteObject</span>, zero bucket-policy edits)
+          plus <span class="text-ink">cloudfront:CreateInvalidation</span> on one distribution ARN.
+        </p>
+
+        <p class="text-sm leading-relaxed text-muted">
+          The second role (<span class="text-ink">portfolio-github-actions-tf-plan</span>) powers automated PR
+          plans and a weekly Monday <span class="text-ink">08:00 UTC</span> drift check in
+          <span class="text-ink">.github/<wbr />workflows/<wbr />terraform-plan.yml</span>. It explicitly refuses forked PRs,
+          has zero write or delete permissions anywhere in AWS, and cannot even create a
+          <span class="text-ink">.tflock</span> object on the state bucket. That is why the workflow runs
+          <span class="text-ink">terraform plan -lock=false -detailed-exitcode</span>: exit code
+          <span class="text-ink">2</span> on a PR posts a sanitized diff comment (with 12-digit AWS account
+          IDs scrubbed via <span class="text-ink">sed</span> and <span class="text-ink">budget_alert_email</span>
+          marked <span class="text-ink">sensitive = true</span>), while exit code <span class="text-ink">2</span>
+          on the Monday schedule fails the workflow to flag live AWS drift.
+        </p>
+
+        <pre class="bg-bg border border-hairline rounded-[2px] p-4 text-[11px] leading-relaxed text-ink overflow-x-auto"><code># infra/github_oidc.tf: strictly read-only plan role (zero write/delete perms)
+# Excludes ce:GetCostAndUsage / ce:GetCostForecast ($0.01 per API request!).
+statement {
+  sid    = "ReadAnomalyDetectionAndCostTags"
+  effect = "Allow"
+  actions = [
+    "ce:GetAnomalyMonitors",
+    "ce:GetAnomalySubscriptions",
+    "ce:ListCostAllocationTags",
+    "ce:ListTagsForResource",
+  ]
+  resources = ["*"]
+}</code></pre>
+
+        <p class="text-sm leading-relaxed text-muted">
+          Notice that comment in the IAM policy: Cost Explorer query actions like
+          <span class="text-ink">ce:GetCostAndUsage</span> cost <span class="text-ink">$0.01</span> per API
+          request. Leaving them out of the read-only role is both a security boundary and a billing guardrail.
+          Meanwhile, <span class="text-ink">terraform apply</span> stays manual from my workstation over short-lived
+          AWS SSO credentials. For a single-engineer personal site, keeping write-capable Terraform credentials
+          out of GitHub Actions entirely eliminates the highest-impact CI blast radius.
+        </p>
+      </section>
+
+      <!-- 03: BUDGETS & TRIVY -->
+      <section
+        id="budgets-trivy"
+        class="tui-box relative border border-hairline rounded-[2px] px-6 py-7 md:px-8 md:py-8 scroll-mt-24 space-y-4"
+      >
+        <span class="tui-legend absolute -top-2.5 left-4 bg-bg px-2 text-xs text-cyan tracking-wide">
+          03 / budgets &amp; trivy honesty
+        </span>
+
+        <p class="text-sm leading-relaxed text-ink/90">
+          AWS's default billing safeguards have two subtle traps if your target spend is zero. First, AWS Cost
+          Anomaly Detection defaults to alerting only when an anomaly exceeds <span class="text-ink">$100</span>
+          AND <span class="text-ink">40%</span>, leaving a giant $1 to $99 blind spot on a hobby account.
+          Second, AWS Budgets counts credits and refunds by default, which can hide real spend right up until
+          your credits expire.
+        </p>
+
+        <p class="text-sm leading-relaxed text-muted">
+          In <span class="text-ink">infra/budgets.tf</span> (PR #1), I imported
+          <span class="text-ink">Default-Services-Monitor</span> and
+          <span class="text-ink">Default-Services-Subscription</span> into Terraform and dropped the daily
+          alert threshold to <span class="text-ink">$1.00</span> absolute
+          (<span class="text-ink">ANOMALY_TOTAL_IMPACT_ABSOLUTE &gt;= 1</span>). On the
+          <span class="text-ink">$1</span> monthly budget, I set <span class="text-ink">include_credit = false</span>
+          and <span class="text-ink">include_refund = false</span>, alerting at 50% actual, 100% actual, and
+          100% forecasted spend. Monitoring-only AWS Budgets, Cost Anomaly Detection, Cost Allocation Tags
+          (<span class="text-ink">Project</span>, <span class="text-ink">ManagedBy</span>,
+          <span class="text-ink">Repo</span>, <span class="text-ink">Component</span>), and Cost Optimization
+          Hub are all free.
+        </p>
+
+        <p class="text-sm leading-relaxed text-muted">
+          Then I wired <span class="text-ink">aquasecurity/trivy-action</span> (pinned by commit SHA,
+          <span class="text-ink">severity: HIGH,CRITICAL</span>, <span class="text-ink">exit-code: 1</span>)
+          into <span class="text-ink">.github/<wbr />workflows/<wbr />terraform-validate.yml</span> (PR #2). Trivy immediately
+          flagged five findings. Every single one turned out to be a genuine cost-versus-compliance tension,
+          not a bug, so I documented each decision explicitly in <span class="text-ink">infra/.trivyignore.yaml</span>
+          instead of weakening the scan severity:
+        </p>
+
+        <pre class="bg-bg border border-hairline rounded-[2px] p-4 text-[11px] leading-relaxed text-ink overflow-x-auto"><code># infra/.trivyignore.yaml: five explicit $0.00/mo tradeoffs
+misconfigurations:
+  - id: AVD-AWS-0089
+    statement: "S3 access logging disabled by design under $0.00/mo constraint (incurs S3 PUT charges)."
+  - id: AVD-AWS-0132
+    statement: "SSE-S3 (AES256) used instead of KMS CMK ($1.00/mo per key); SSE-C is explicitly blocked."
+  - id: AVD-AWS-0010
+    statement: "CloudFront standard access logging disabled by design under $0.00/mo constraint."
+  - id: AVD-AWS-0011
+    statement: "CloudFront WAFv2 is conditionally attached when enable_cloudfront_free_plan = true; standalone PAYG WAF ($8/mo) is intentionally disabled under $0.00/mo constraint."
+  - id: AVD-AWS-0013
+    statement: "AWS mandates minimum_protocol_version = TLSv1 only when using the default *.cloudfront.net cert (domain_name == ''); custom domains enforce TLSv1.2_2021."</code></pre>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs border-collapse">
+            <thead>
+              <tr class="border-b border-hairline text-muted">
+                <th class="py-2 pr-4 font-semibold">Component</th>
+                <th class="py-2 pr-4 font-semibold">What I Chose</th>
+                <th class="py-2 pr-4 font-semibold">What I Rejected</th>
+                <th class="py-2 font-semibold">Monthly Cost</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-hairline/60 text-muted">
+              <tr>
+                <td class="py-2 pr-4 text-ink">CDN + WAF</td>
+                <td class="py-2 pr-4">CloudFront Flat-Rate FREE + WAFv2</td>
+                <td class="py-2 pr-4">PAYG CloudFront + standalone WAF ($8/mo)</td>
+                <td class="py-2 text-cyan">$0.00</td>
+              </tr>
+              <tr>
+                <td class="py-2 pr-4 text-ink">S3 Encryption</td>
+                <td class="py-2 pr-4">SSE-S3 (AES256) + SSE-C blocked</td>
+                <td class="py-2 pr-4">KMS CMK ($1.00/mo per key)</td>
+                <td class="py-2 text-cyan">$0.00</td>
+              </tr>
+              <tr>
+                <td class="py-2 pr-4 text-ink">Edge Routing</td>
+                <td class="py-2 pr-4">CloudFront Function (2M free/mo)</td>
+                <td class="py-2 pr-4">Lambda@Edge (billed per request/GB-s)</td>
+                <td class="py-2 text-cyan">$0.00</td>
+              </tr>
+              <tr>
+                <td class="py-2 pr-4 text-ink">FinOps Guardrails</td>
+                <td class="py-2 pr-4">$1 Budget + $1 daily Anomaly + Tags</td>
+                <td class="py-2 pr-4">Cost Explorer API polling ($0.01/call)</td>
+                <td class="py-2 text-cyan">$0.00</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p class="text-sm leading-relaxed text-muted">
+          To keep S3 origin requests essentially zero between deploys, PR #1 also raised
+          <span class="text-ink">error_caching_min_ttl</span> to <span class="text-ink">86400</span> on
+          initial error responses and set <span class="text-ink">s-maxage=31536000</span> on static uploads
+          while keeping browser caching short (<span class="text-ink">max-age=300, must-revalidate</span>),
+          since <span class="text-ink">deploy.yml</span> already invalidates <span class="text-ink">/*</span>
+          on every push.
+        </p>
+      </section>
+
+      <!-- 04: KILLING CDN BLOAT -->
+      <section
+        id="killing-cdn-bloat"
+        class="tui-box relative border border-hairline rounded-[2px] px-6 py-7 md:px-8 md:py-8 scroll-mt-24 space-y-4"
+      >
+        <span class="tui-legend absolute -top-2.5 left-4 bg-bg px-2 text-xs text-cyan tracking-wide">
+          04 / killing the cdn bloat
+        </span>
+
+        <p class="text-sm leading-relaxed text-ink/90">
+          The first version of <span class="text-ink">jurczak.live</span> cheated on the frontend. To stay
+          "zero-build," it pulled in the ~400 KB runtime Tailwind Play CDN JavaScript compiler plus HTMX from
+          a third-party CDN to swap local client-side partials. That meant every visitor's browser compiled CSS
+          on the fly, and my Content-Security-Policy had to allow <span class="text-ink">'unsafe-inline'</span>
+          and two external script hosts in <span class="text-ink">script-src</span>.
+        </p>
+
+        <p class="text-sm leading-relaxed text-muted">
+          Running WAFv2 and SigV4 OAC on the backend while shipping <span class="text-ink">script-src 'unsafe-inline'</span>
+          and two third-party script CDNs on the frontend felt absurd. In PR #6, I ripped both out completely:
+        </p>
+
+        <ul class="space-y-2 text-sm text-muted list-disc pl-5">
+          <li>
+            Compiled Tailwind CSS v3.4.17 ahead of time into a minified <span class="text-ink">16 KB</span>
+            <span class="text-ink">assets/styles.css</span> bundle from <span class="text-ink">tailwind.config.js</span>.
+          </li>
+          <li>
+            Replaced the HTMX XHR shim and inline click attributes with zero-dependency delegated event
+            listeners in <span class="text-ink">assets/app.js</span>.
+          </li>
+          <li>
+            Locked both the HTML <span class="text-ink">&lt;meta&gt;</span> CSP and the PAYG CloudFront
+            policy down to <span class="text-ink">script-src 'self'</span> with zero inline JavaScript.
+          </li>
+          <li>
+            Pinned every GitHub Action across all workflows to full commit SHAs and added
+            <span class="text-ink">.github/<wbr />workflows/<wbr />site-check.yml</span> to run
+            <span class="text-ink">node --check</span>, XML validation on <span class="text-ink">sitemap.xml</span>,
+            a grep gate rejecting external CDN script hosts or inline click handlers, and
+            <span class="text-ink">lychee</span> link checking.
+          </li>
+        </ul>
+
+        <!-- TODO(marcin): Optional note on Lighthouse score / page load feel before vs after dropping Tailwind Play CDN + HTMX. -->
+      </section>
+
+      <!-- 05: FREE CLEAN URLS -->
+      <section
+        id="clean-urls"
+        class="tui-box relative border border-hairline rounded-[2px] px-6 py-7 md:px-8 md:py-8 scroll-mt-24 space-y-4"
+      >
+        <span class="tui-legend absolute -top-2.5 left-4 bg-bg px-2 text-xs text-cyan tracking-wide">
+          05 / free clean urls at the edge
+        </span>
+
+        <p class="text-sm leading-relaxed text-ink/90">
+          Once I started adding blog posts under <span class="text-ink">blog/</span>, a classic S3 OAC annoyance
+          showed up. S3's REST endpoint (which OAC requires; you cannot use the public S3 website endpoint) does
+          not resolve <span class="text-ink">/blog/homelab</span> to <span class="text-ink">/blog/homelab.html</span>,
+          nor does it append <span class="text-ink">index.html</span> to subdirectory paths.
+        </p>
+
+        <p class="text-sm leading-relaxed text-muted">
+          Lambda@Edge would solve it, but Lambda@Edge has no Always Free tier.
+          <span class="text-ink">CloudFront Functions</span> (<span class="text-ink">cloudfront-js-2.0</span>)
+          run in sub-millisecond viewer-request edge sandboxes and include 2 million free invocations every month.
+          Twenty-five lines in <span class="text-ink">infra/functions/url-rewrite.js</span> (PR #6) solved both
+          clean blog URLs and a short <span class="text-ink">/cv</span> redirect to
+          <span class="text-ink">cv.jurczak.site</span>:
+        </p>
+
+        <pre class="bg-bg border border-hairline rounded-[2px] p-4 text-[11px] leading-relaxed text-ink overflow-x-auto"><code>// infra/functions/url-rewrite.js (cloudfront-js-2.0, Always Free up to 2M req/mo)
+function handler(event) {
+  var request = event.request;
+  var uri = request.uri;
+
+  if (uri === '/cv' || uri === '/cv/') {
+    return {
+      statusCode: 302,
+      statusDescription: 'Found',
+      headers: {
+        location: { value: 'https://cv.jurczak.site/' },
+        'cache-control': { value: 'public, max-age=300' },
+      },
+    };
+  }
+
+  if (uri.endsWith('/')) {
+    request.uri += 'index.html';
+  } else if (!uri.includes('.')) {
+    request.uri += '.html';
+  }
+
+  return request;
+}</code></pre>
+
+        <p class="text-sm leading-relaxed text-muted">
+          Because the function is plain JavaScript with no AWS SDK imports, CI syntax-checks it with
+          <span class="text-ink">node --check</span> and runs unit tests over <span class="text-ink">/</span>,
+          <span class="text-ink">/blog/</span>, <span class="text-ink">/blog/homelab</span>,
+          <span class="text-ink">/assets/styles.css</span>, and <span class="text-ink">/cv</span> before
+          Terraform ever touches CloudFront. Pair that with a dedicated TUI <span class="text-ink">404.html</span>
+          for actual missing paths (300s TTL in PR #6), and the whole site behaves like a proper web server
+          with zero origin compute, zero static AWS keys, and a billing dashboard that stays flat at $0.00.
+        </p>
+      </section>
+
+      <!-- Footer -->
+      <footer class="pt-6 border-t border-hairline flex flex-wrap items-center justify-between gap-4 text-xs text-muted">
+        <span>Marcin Jurczak &middot; Gda&#324;sk, Poland</span>
+        <div class="flex items-center gap-4">
+          <a href="/" class="hover:text-cyan transition-colors">[cd ~ / home]</a>
+          <a href="https://cv.jurczak.site/" target="_blank" rel="noopener noreferrer" class="hover:text-cyan transition-colors">[cv &nearr;]</a>
+          <a href="https://github.com/marcinjurczak/jurczak.live" target="_blank" rel="noopener noreferrer" class="hover:text-cyan transition-colors">[repo &nearr;]</a>
+        </div>
+      </footer>
+    </main>
+  </div>
+</body>
+</html>
