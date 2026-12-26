@@ -26,6 +26,7 @@
   <meta property="og:image" content="https://jurczak.live/og-image.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Public-Repo Homelab Security Without Locking Yourself Out - jurczak.live" />
 
   <!-- Twitter Card -->
   <meta name="twitter:card" content="summary_large_image" />
@@ -42,13 +43,16 @@
       "@context": "https://schema.org",
       "@type": "BlogPosting",
       "headline": "Public-Repo Homelab Security Without Locking Yourself Out",
+      "description": "Hardening a public bare-metal k3s GitOps repository with SOPS + Age, Zot registry accessControl, isolated ARC DinD runners, non-SUPERUSER CNPG, Authentik SSO + LDAP, Tailscale Split DNS, and kured-safe PDBs.",
       "author": {
         "@type": "Person",
         "name": "Marcin Jurczak",
         "url": "https://jurczak.live/"
       },
       "datePublished": "2026-12-26",
+      "dateModified": "2026-12-26",
       "url": "https://jurczak.live/blog/public-homelab-security",
+      "mainEntityOfPage": "https://jurczak.live/blog/public-homelab-security",
       "image": "https://jurczak.live/og-image.png"
     }
   </script>
@@ -83,7 +87,7 @@
           Site Reliability Engineer
         </p>
         <p class="mt-3 text-xs text-subtle">
-          Dec 2026 &middot; ~8 min read
+          Dec 2026 &middot; ~6 min read
         </p>
       </header>
 
@@ -236,7 +240,7 @@ spec:
   subnetRouter:
     advertiseRoutes:
       - "10.40.0.0/14"
-      # Expose only Traefik VIP + Blocky DNS VIPs for Split DNS (HTTPS + ForwardAuth)
+      # Only Traefik + Blocky VIPs for Split DNS (HTTPS + ForwardAuth)
       - "192.168.0.211/32"
       - "192.168.0.212/32"
       - "192.168.0.213/32"</code></pre>
@@ -346,16 +350,34 @@ routes:
 policyTypes: [Ingress, Egress]
 ingress: []
 egress:
-  - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: kube-system } },
-           podSelector: { matchLabels: { k8s-app: kube-dns } } }]
-    ports: [{ protocol: UDP, port: 53 }, { protocol: TCP, port: 53 }]
-  - to: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: zot } } }]
-    ports: [{ protocol: TCP, port: 5000 }]
+  - to:
+      - namespaceSelector:
+          matchLabels:
+            kubernetes.io/metadata.name: kube-system
+        podSelector:
+          matchLabels:
+            k8s-app: kube-dns
+    ports:
+      - { protocol: UDP, port: 53 }
+      - { protocol: TCP, port: 53 }
+  - to:
+      - namespaceSelector:
+          matchLabels:
+            kubernetes.io/metadata.name: zot
+    ports:
+      - { protocol: TCP, port: 5000 }
   - to:
       - ipBlock:
           cidr: 0.0.0.0/0
-          except: [10.0.0.0/8, 100.64.0.0/10, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16]
-    ports: [{ protocol: TCP, port: 443 }, { protocol: TCP, port: 80 }]</code></pre>
+          except:
+            - 10.0.0.0/8
+            - 100.64.0.0/10
+            - 172.16.0.0/12
+            - 192.168.0.0/16
+            - 169.254.0.0/16
+    ports:
+      - { protocol: TCP, port: 443 }
+      - { protocol: TCP, port: 80 }</code></pre>
       </section>
 
       <!-- 04: POSTGRES & AUTHENTIK SSO -->
@@ -491,8 +513,9 @@ configuration:
       <!-- Footer -->
       <footer class="pt-6 border-t border-hairline flex flex-wrap items-center justify-between gap-4 text-xs text-muted">
         <span>Marcin Jurczak &middot; Gda&#324;sk, Poland</span>
-        <div class="flex items-center gap-4">
+        <div class="flex flex-wrap items-center gap-4">
           <a href="/" class="hover:text-cyan transition-colors">[cd ~ / home]</a>
+          <a href="/blog/homelab" class="hover:text-cyan transition-colors">[overview: 7-node homelab]</a>
           <a href="https://cv.jurczak.site/" target="_blank" rel="noopener noreferrer" class="hover:text-cyan transition-colors">[cv &nearr;]</a>
           <a href="https://github.com/marcinjurczak/homelab" target="_blank" rel="noopener noreferrer" class="hover:text-cyan transition-colors">[homelab &nearr;]</a>
         </div>
