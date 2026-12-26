@@ -1,0 +1,1075 @@
+<!DOCTYPE html>
+<html lang="en" class="dark scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.tailwindcss.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'"
+  />
+  <title>Over-Engineering a Shelf: Notes from a 7-Node GitOps Homelab - Marcin Jurczak</title>
+  <meta
+    name="description"
+    content="Real war stories, FluxCD wave refactors, CRD fights, Zot 401s, ARC runner lock-downs, and 03:00 runbooks from running a 7-node multi-arch bare-metal k3s cluster at home."
+  />
+  <link rel="canonical" href="https://jurczak.live/blog/homelab" />
+
+  <!-- OpenGraph / Social Card -->
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="jurczak.live" />
+  <meta property="og:url" content="https://jurczak.live/blog/homelab" />
+  <meta property="og:title" content="Over-Engineering a Shelf: Notes from a 7-Node GitOps Homelab" />
+  <meta
+    property="og:description"
+    content="What broke, what stayed, and what turned out to be overkill across a 7-node bare-metal k3s cluster running FluxCD, 8 PostgreSQL clusters, Longhorn NVMe, and CI-checked runbooks."
+  />
+  <meta property="og:image" content="https://jurczak.live/og-image.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Over-Engineering a Shelf: Notes from a 7-Node GitOps Homelab - jurczak.live" />
+
+  <!-- Twitter / X Card -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Over-Engineering a Shelf: Notes from a 7-Node GitOps Homelab" />
+  <meta
+    name="twitter:description"
+    content="What broke, what stayed, and what turned out to be overkill across a 7-node bare-metal k3s cluster running FluxCD, 8 PostgreSQL clusters, Longhorn NVMe, and CI-checked runbooks."
+  />
+  <meta name="twitter:image" content="https://jurczak.live/og-image.png" />
+
+  <!-- Structured Data (BlogPosting JSON-LD) -->
+  <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "BlogPosting",
+      "headline": "Over-Engineering a Shelf: Notes from a 7-Node GitOps Homelab",
+      "description": "Real war stories, FluxCD wave refactors, CRD fights, Zot 401s, ARC runner lock-downs, and 03:00 runbooks from running a 7-node multi-arch bare-metal k3s cluster at home.",
+      "author": {
+        "@type": "Person",
+        "name": "Marcin Jurczak",
+        "url": "https://jurczak.live/"
+      },
+      "datePublished": "2026-12-23",
+      "dateModified": "2026-12-26",
+      "url": "https://jurczak.live/blog/homelab",
+      "mainEntityOfPage": "https://jurczak.live/blog/homelab",
+      "image": "https://jurczak.live/og-image.png"
+    }
+  </script>
+
+  <!-- Terminal SVG Favicon -->
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+
+  <!-- JetBrains Mono from Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- Tailwind CSS CDN (swapped to /assets/styles.css once PR #6 merges) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
+          },
+          colors: {
+            bg: '#121316',
+            surface: '#181a1f',
+            ink: '#e6e8ec',
+            muted: '#7d8590',
+            subtle: '#555b66',
+            hairline: '#262932',
+            'hairline-active': '#4b5263',
+            cyan: '#7dcfff',
+            lavender: '#b4a7f5',
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    /* Base typography & scrollbar restraint */
+    html, body {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+      background-color: #121316;
+      color: #e6e8ec;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    /* Subtle active section border highlight */
+    .tui-box {
+      transition: border-color 180ms ease;
+    }
+    .tui-box.is-focused {
+      border-color: #4b5263;
+    }
+    .tui-box.is-focused .tui-legend {
+      color: #7dcfff;
+    }
+
+    /* Inline code chips */
+    code.inline {
+      background-color: #181a1f;
+      border: 1px solid #262932;
+      border-radius: 2px;
+      padding: 0.08rem 0.35rem;
+      font-size: 0.82em;
+      color: #e6e8ec;
+    }
+
+    /* Custom minimal scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #121316;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #262932;
+      border-radius: 2px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #4b5263;
+    }
+  </style>
+</head>
+<body class="bg-bg text-ink min-h-screen selection:bg-cyan/20 selection:text-cyan">
+
+  <!-- Main Centered Asymmetric Two-Column Container -->
+  <div class="max-w-5xl mx-auto px-6 py-14 md:py-24 flex flex-col md:flex-row gap-12 md:gap-16">
+
+    <!-- LEFT COLUMN: Back Link, Post Meta, Sticky Section TOC, Key Hints -->
+    <aside class="w-full md:w-64 md:sticky md:top-24 self-start shrink-0">
+      <header>
+        <a
+          href="/"
+          class="inline-flex items-center gap-2 text-xs text-muted hover:text-cyan transition-colors"
+        >
+          <span>[← jurczak.live]</span>
+        </a>
+        <p class="mt-5 text-base font-bold tracking-tight text-ink">
+          Marcin Jurczak
+        </p>
+        <p class="mt-1 text-xs text-muted">
+          Site Reliability Engineer
+        </p>
+        <p class="mt-3 text-xs text-subtle">
+          Dec 2026 · ~7 min read
+        </p>
+      </header>
+
+      <!-- Vertical Table of Contents -->
+      <nav aria-label="Article sections" class="mt-10 space-y-2.5 text-sm">
+        <a
+          href="#why-a-shelf"
+          data-nav-target="why-a-shelf"
+          class="nav-item group flex items-center gap-3 text-ink transition-colors duration-150"
+        >
+          <span class="nav-idx text-cyan text-xs">01</span>
+          <span class="text-subtle">/</span>
+          <span class="nav-label">why a shelf</span>
+        </a>
+        <a
+          href="#hardware"
+          data-nav-target="hardware"
+          class="nav-item group flex items-center gap-3 text-muted hover:text-ink transition-colors duration-150"
+        >
+          <span class="nav-idx text-subtle group-hover:text-muted text-xs">02</span>
+          <span class="text-subtle">/</span>
+          <span class="nav-label">hardware &amp; rpi4-1</span>
+        </a>
+        <a
+          href="#gitops"
+          data-nav-target="gitops"
+          class="nav-item group flex items-center gap-3 text-muted hover:text-ink transition-colors duration-150"
+        >
+          <span class="nav-idx text-subtle group-hover:text-muted text-xs">03</span>
+          <span class="text-subtle">/</span>
+          <span class="nav-label">flux waves &amp; crds</span>
+        </a>
+        <a
+          href="#network-zot"
+          data-nav-target="network-zot"
+          class="nav-item group flex items-center gap-3 text-muted hover:text-ink transition-colors duration-150"
+        >
+          <span class="nav-idx text-subtle group-hover:text-muted text-xs">04</span>
+          <span class="text-subtle">/</span>
+          <span class="nav-label">network &amp; zot</span>
+        </a>
+        <a
+          href="#runbooks"
+          data-nav-target="runbooks"
+          class="nav-item group flex items-center gap-3 text-muted hover:text-ink transition-colors duration-150"
+        >
+          <span class="nav-idx text-subtle group-hover:text-muted text-xs">05</span>
+          <span class="text-subtle">/</span>
+          <span class="nav-label">03:00 runbooks</span>
+        </a>
+        <a
+          href="#tradeoffs"
+          data-nav-target="tradeoffs"
+          class="nav-item group flex items-center gap-3 text-muted hover:text-ink transition-colors duration-150"
+        >
+          <span class="nav-idx text-subtle group-hover:text-muted text-xs">06</span>
+          <span class="text-subtle">/</span>
+          <span class="nav-label">overkill vs worth it</span>
+        </a>
+      </nav>
+
+      <!-- Whisper-Quiet Keyboard Hints -->
+      <div class="mt-12 pt-6 border-t border-hairline/60 hidden md:block text-xs text-subtle space-y-1.5">
+        <div class="flex items-center justify-between">
+          <span><kbd class="text-muted">j</kbd> / <kbd class="text-muted">k</kbd></span>
+          <span>navigate</span>
+        </div>
+        <div class="flex items-center justify-between">
+          <span><kbd class="text-muted">1</kbd>–<kbd class="text-muted">6</kbd></span>
+          <span>jump</span>
+        </div>
+        <div class="flex items-center justify-between">
+          <span><kbd class="text-muted">g</kbd></span>
+          <span>back home</span>
+        </div>
+        <button
+          type="button"
+          data-open-quick-jump
+          class="w-full flex items-center justify-between text-left hover:text-ink transition-colors cursor-pointer pt-0.5"
+        >
+          <span><kbd class="text-muted">/</kbd></span>
+          <span>quick menu</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- RIGHT COLUMN: Article Header & Focused TUI Sections -->
+    <main class="flex-1 min-w-0 space-y-10">
+
+      <!-- ARTICLE HEADER -->
+      <header class="border border-hairline rounded-[2px] px-6 py-7 md:px-8 md:py-8 bg-surface/40">
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          <span class="text-cyan">[k3s]</span>
+          <span class="text-lavender">[fluxcd]</span>
+          <span class="text-cyan">[gitops]</span>
+          <span class="text-lavender">[sre]</span>
+          <span class="text-subtle ml-auto">2026-12-23</span>
+        </div>
+
+        <h1 class="mt-4 text-xl md:text-2xl font-bold tracking-tight text-ink leading-snug">
+          Over-Engineering a Shelf: Notes from a 7-Node GitOps Homelab
+        </h1>
+
+        <p class="mt-3 text-sm leading-relaxed text-muted">
+          What actually broke, what I ripped out, and which production habits earned their keep
+          on a 7-node multi-arch k3s cluster running out of my apartment.
+        </p>
+
+        <div class="mt-5 pt-4 border-t border-hairline flex flex-wrap items-center gap-x-5 gap-y-2 text-xs">
+          <a
+            href="https://github.com/marcinjurczak/homelab"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="text-ink hover:text-cyan transition-colors"
+          >
+            [github.com/marcinjurczak/homelab ↗]
+          </a>
+          <span class="text-subtle">28 cores · 64 GB RAM · 8 Postgres clusters · 16 runbooks</span>
+        </div>
+      </header>
+
+      <!-- 01: WHY A SHELF -->
+      <section
+        id="why-a-shelf"
+        data-section-index="0"
+        class="tui-box is-focused relative border border-hairline rounded-[2px] px-6 py-7 md:px-8 md:py-8 scroll-mt-24 space-y-4"
+      >
+        <span class="tui-legend absolute -top-2.5 left-4 bg-bg px-2 text-xs text-muted tracking-wide transition-colors">
+          01 / why over-engineer a shelf
+        </span>
+
+        <p class="text-sm leading-relaxed text-ink/90">
+          I have seven computers on a shelf, three embedded <code class="inline">etcd</code>
+          members, eight PostgreSQL clusters, and 53 <code class="inline">NetworkPolicy</code>
+          manifests so I can host my own passwords, family photos, and a movie server. Yes, a
+          single Docker Compose box would have done the job in an afternoon.
+        </p>
+
+        <p class="text-sm leading-relaxed text-muted">
+          A single box never breaks in interesting ways. At work, separate teams own the network
+          or change freezes stop you from tearing apart a live GitOps graph to see what happens.
+          At home, I own everything from <code class="inline">sysctl</code> and L2 ARP up to
+          Alertmanager, and if I break DNS at 22:00, I hear about it from the living room in
+          thirty seconds.
+        </p>
+
+        <p class="text-sm leading-relaxed text-muted">
+          One rule keeps it from rotting into a pet server: <span class="text-ink">no ad-hoc
+          <code class="inline">kubectl edit</code> fixes</span>. Every change goes through a PR,
+          CI validation, and FluxCD. That single constraint turned a pile of YAML into the best
+          SRE sandbox I have ever built.
+        </p>
+      </section>
+
+      <!-- 02: HARDWARE & RPI4-1 -->
+      <section
+        id="hardware"
+        data-section-index="1"
+        class="tui-box relative border border-hairline rounded-[2px] px-6 py-7 md:px-8 md:py-8 scroll-mt-24 space-y-4"
+      >
+        <span class="tui-legend absolute -top-2.5 left-4 bg-bg px-2 text-xs text-muted tracking-wide transition-colors">
+          02 / hardware &amp; keeping rpi4-1 alive
+        </span>
+
+        <p class="text-sm leading-relaxed text-muted">
+          Mixing <code class="inline">x86_64</code> and <code class="inline">arm64</code> nodes
+          was half budget and half spite. Multi-arch scheduling catches lazy container tags and
+          hardcoded assumptions fast.
+        </p>
+
+        <div class="overflow-x-auto border border-hairline rounded-[2px]">
+          <table class="w-full text-left text-xs border-collapse">
+            <thead>
+              <tr class="border-b border-hairline bg-surface/70 text-cyan">
+                <th class="py-2.5 px-3 font-medium">Nodes</th>
+                <th class="py-2.5 px-3 font-medium">Specs</th>
+                <th class="py-2.5 px-3 font-medium">Role</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-hairline/70 text-muted">
+              <tr>
+                <td class="py-2.5 px-3 text-ink whitespace-nowrap">3× GMKtec NucBox G5</td>
+                <td class="py-2.5 px-3">4c x86_64, 12 GB RAM, 256 GB SATA SSD</td>
+                <td class="py-2.5 px-3">HA k3s control plane (<code class="inline">etcd</code>), <code class="inline">flux-system</code>, Intel Quick Sync GPU</td>
+              </tr>
+              <tr>
+                <td class="py-2.5 px-3 text-ink whitespace-nowrap">3× Raspberry Pi 5</td>
+                <td class="py-2.5 px-3">4c aarch64, 8 GB RAM, 256 GB NVMe (PoE)</td>
+                <td class="py-2.5 px-3">Workers + dedicated Longhorn NVMe storage pool</td>
+              </tr>
+              <tr>
+                <td class="py-2.5 px-3 text-ink whitespace-nowrap">1× Raspberry Pi 4</td>
+                <td class="py-2.5 px-3">4c aarch64, 4 GB RAM, 32 GB SD (PoE)</td>
+                <td class="py-2.5 px-3">Stateless worker (shielded from heavy/stateful pods)</td>
+              </tr>
+              <tr>
+                <td class="py-2.5 px-3 text-ink whitespace-nowrap">Terramaster F4-424</td>
+                <td class="py-2.5 px-3">4× 4 TB WD Red, RAID-5 (<code class="inline">192.168.0.200</code>)</td>
+                <td class="py-2.5 px-3">Bulk NFS storage for media and cluster files</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p class="text-sm leading-relaxed text-muted">
+          Drawing a hard line around disk I/O saved the most headaches. The three
+          <code class="inline">minipc-*</code> boxes (<code class="inline">192.168.0.241–.243</code>)
+          form the <code class="inline">etcd</code> quorum behind a
+          <code class="inline">kube-vip</code> VIP (<code class="inline">192.168.0.222:6443</code>),
+          pin Flux with <code class="inline">system-cluster-critical</code> priority, and expose
+          <code class="inline">gpu.intel.com/i915</code> for Jellyfin transcoding. Longhorn only
+          schedules on <code class="inline">rpi5-1..3</code> so replicated volume writes never
+          starve <code class="inline">etcd</code> WAL fsyncs.
+        </p>
+
+        <p class="text-sm leading-relaxed text-muted">
+          Then there is poor <code class="inline">rpi4-1</code>: 4 GB of RAM on a 32 GB SD card.
+          Left alone, Kubernetes happily dropped Prometheus, Loki, Postgres, and self-hosted CI
+          runners straight onto it. Explicit
+          <code class="inline">kubernetes.io/hostname NotIn [rpi4-1]</code> affinity rules fixed
+          the scheduler, and that audit also forced a hard look at my GitHub Actions ARC runners.
+        </p>
+
+        <p class="text-sm leading-relaxed text-muted">
+          Both <code class="inline">x64</code> and <code class="inline">arm64</code> runner scale
+          sets had been running <code class="inline">privileged: true</code> Docker-in-Docker
+          sidecars on a public repo. Turns out <span class="text-ink">only one workflow</span>
+          (Renovate) even touched Docker. Ripping out DinD let both runner sets drop to PSA
+          <code class="inline">restricted</code>, <code class="inline">capabilities.drop: [ALL]</code>,
+          <code class="inline">automountServiceAccountToken: false</code>, and an egress
+          <code class="inline">NetworkPolicy</code> blocking RFC1918 and link-local CIDRs.
+          Renovate now runs on Node 24 via <code class="inline">npm ci --ignore-scripts</code> with zero Docker,
+          while fork PRs fall back to <code class="inline">ubuntu-latest</code>.
+        </p>
+
+        <p class="text-sm leading-relaxed text-muted">
+          Below Kubernetes, <code class="inline">serial: 1</code> Ansible playbooks handle OS
+          updates, <code class="inline">sysctl</code>, SSH hardening, and
+          <code class="inline">containerd</code> mirrors. In-cluster,
+          <code class="inline">system-upgrade-controller</code> rolls k3s one node at a time, and
+          <code class="inline">kured</code> only reboots during a <code class="inline">03:00–05:00</code>
+          Warsaw window if Prometheus is quiet.
+        </p>
+      </section>
+
+      <!-- 03: FLUX WAVES, CRD FIGHTS & NO AUTO-ROLLBACK -->
+      <section
+        id="gitops"
+        data-section-index="2"
+        class="tui-box relative border border-hairline rounded-[2px] px-6 py-7 md:px-8 md:py-8 scroll-mt-24 space-y-4"
+      >
+        <span class="tui-legend absolute -top-2.5 left-4 bg-bg px-2 text-xs text-muted tracking-wide transition-colors">
+          03 / flux waves, crd fights &amp; why auto-rollback is off
+        </span>
+
+        <p class="text-sm leading-relaxed text-muted">
+          Flux Operator manages <code class="inline">FluxInstance</code> (<code class="inline">v2.10.1</code>,
+          Cosign-verified OCI chart). An <code class="inline">ArtifactGenerator</code> splits the
+          repo into <code class="inline">infrastructure</code> and <code class="inline">apps</code>
+          artifacts, and a GitHub webhook over Cloudflare Tunnel triggers reconciliation on push
+          so the 30-minute poll is only a fallback.
+        </p>
+
+        <!-- TUI Reconciliation DAG Diagram -->
+        <div class="bg-surface/80 border border-hairline rounded-[2px] p-4 overflow-x-auto">
+          <pre class="text-[11px] sm:text-xs leading-relaxed text-ink/90"><code>bootstrap (cluster-vars)
+ └─▶ infra-sources (HelmRepository &amp; OCIRepository)
+      ├─▶ infra-network       (coredns, metallb, cert-manager, tailscale)
+      │    └─▶ infra-gateway       (MetalLB pools, TLS, blocky, traefik)
+      ├─▶ infra-storage       (cnpg, longhorn, snapshot-ctrl, nfs)
+      │    ├─▶ infra-observability (prometheus, grafana, loki, alloy)
+      │    └─▶ infra-platform ◀─┐  (authentik, zot, arc-runners, pgadmin)
+      └─▶ infra-controllers ────┘  (flux, arc-systems, intel-gpu, kured)
+                                      │
+                                      ▼
+      infra-configs (zero HelmReleases: Ingress, Monitors, Alerts)
+       └─▶ apps     (gatus, gotify, hass, immich, mealie, media, n8n, vw)</code></pre>
+        </div>
+
+        <p class="text-sm leading-relaxed text-muted">
+          It did not start this clean. Everything used to live in one flat
+          <code class="inline">infra-controllers</code> Kustomization until a Kind E2E run hit a
+          CRD dry-run deadlock on Grafana's CNPG cluster and exposed a hidden loop between
+          Longhorn's <code class="inline">ServiceMonitor</code> and Prometheus CRDs.
+        </p>
+
+        <p class="text-sm leading-relaxed text-muted">
+          Splitting that monolith into eight domain waves meant moving live databases, MetalLB
+          pools, and TLS certs between Kustomizations without Flux's pruner wiping them
+          mid-handoff. First, a global patch stamped
+          <code class="inline">kustomize.toolkit.fluxcd.io/prune: disabled</code> onto every
+          <code class="inline">Namespace</code>, <code class="inline">PVC</code>, CNPG
+          <code class="inline">Cluster</code>, <code class="inline">Certificate</code>,
+          <code class="inline">IPAddressPool</code>, and <code class="inline">L2Advertisement</code>.
+        </p>
+
+        <p class="text-sm leading-relaxed text-muted">
+          Then I suspended the shrinking Kustomization, flipped <code class="inline">prune: false</code>
+          until all 11 Kustomizations went <code class="inline">READY=True</code>, and re-enabled pruning
+          in a 2-line follow-up PR. Keeping <code class="inline">infra-configs</code> strictly
+          free of <code class="inline">HelmRelease</code>s (enforced by CI) ended CRD cycles for
+          good.
+        </p>
+
+        <p class="text-sm leading-relaxed text-muted">
+          Right around then, I caught k3s fighting Flux for CRD ownership. Bundled k3s manifests
+          for <code class="inline">metallb-crds</code> and an orphaned
+          <code class="inline">kube-system/snapshot-controller-crd</code> HelmChart were stomping
+          on Flux's MetalLB and snapshot-controller releases. Deleting the manifest file does not
+          work either: k3s tracks <code class="inline">objectset.rio.cattle.io/*</code> annotations
+          and will cascade-delete your live <code class="inline">IPAddressPool</code>s on cleanup.
+          Stripping those annotations, patching the finalizer off
+          <code class="inline">snapshot-controller-crd</code>, and skipping
+          <code class="inline">metallb-crds.yaml</code> in Ansible handed clean ownership to Flux.
+        </p>
+
+        <p class="text-sm leading-relaxed text-muted">
+          One hill I will die on: <span class="text-ink">turn automatic Helm rollbacks off</span>.
+          Every tutorial enables <code class="inline">RemediateOnFailure</code> with auto-rollback.
+          Great, until an Immich or Authentik upgrade runs a forward-only Postgres migration,
+          times out at 5 minutes, and Helm rolls the app binary back against the new schema. Every
+          <code class="inline">HelmRelease</code> in this repo inherits one shared patch instead:
+        </p>
+
+        <!-- Verified Flux HelmRelease Patch Snippet -->
+        <div class="bg-surface/80 border border-hairline rounded-[2px] p-4 overflow-x-auto">
+          <div class="flex items-center justify-between text-[11px] text-subtle pb-2 mb-2 border-b border-hairline/70">
+            <span>clusters/homelab/infrastructure/kustomization.yaml</span>
+            <span class="text-cyan">yaml</span>
+          </div>
+          <pre class="text-[11px] sm:text-xs leading-relaxed text-ink/90"><code>spec:
+  timeout: 15m0s
+  driftDetection:
+    mode: enabled
+  upgrade:
+    cleanupOnFail: true
+    crds: CreateReplace
+    # Never auto-rollback: forward-only DB/storage migrations make a
+    # rollback against an already-migrated schema riskier than a
+    # stuck upgrade. Retry the upgrade instead and alert on failure.
+    strategy:
+      name: RetryOnFailure
+      retryInterval: 10m</code></pre>
+        </div>
+
+        <p class="text-sm leading-relaxed text-muted">
+          Kustomization timeouts sit at <code class="inline">20m0s</code> so health waits always
+          outlast Helm. When an upgrade fails, it stays <code class="inline">Ready=False</code>,
+          pages Discord, and lets me fix forward in Git.
+        </p>
+      </section>
+
+      <!-- 04: NETWORK, DATA & THE ZOT TRILOGY -->
+      <section
+        id="network-zot"
+        data-section-index="3"
+        class="tui-box relative border border-hairline rounded-[2px] px-6 py-7 md:px-8 md:py-8 scroll-mt-24 space-y-4"
+      >
+        <span class="tui-legend absolute -top-2.5 left-4 bg-bg px-2 text-xs text-muted tracking-wide transition-colors">
+          04 / networking, data &amp; the zot trilogy
+        </span>
+
+        <p class="text-sm leading-relaxed text-muted">
+          Three MetalLB L2 VIPs sit in <code class="inline">192.168.0.210–.220</code>:
+          <code class="inline">.211</code> fronts a 3-replica HTTP/3 Traefik ingress, and
+          <code class="inline">.212</code>/<code class="inline">.213</code> front HA Blocky DNS
+          (split-horizon LAN DNS, 12 blocklists, DoT/DoH to Cloudflare and Quad9). One wildcard
+          Let's Encrypt cert from <code class="inline">cert-manager</code> (Cloudflare DNS-01)
+          gets mirrored into Traefik by Reflector.
+        </p>
+
+        <p class="text-sm leading-relaxed text-muted">
+          Zero ports are open on my router. A 2-replica Tailscale
+          <code class="inline">Connector</code> advertises only <code class="inline">10.40.0.0/14</code>
+          and those three VIPs, giving my devices Split DNS to
+          <code class="inline">https://&lt;app&gt;.&lt;domain&gt;</code> without exposing the rest
+          of my home LAN. A Tailscale <code class="inline">ProxyGroup</code> proxies the
+          Kubernetes API over the tailnet, and <code class="inline">cloudflared</code> sits behind
+          a deny-all ingress <code class="inline">NetworkPolicy</code> solely for GitHub webhooks.
+        </p>
+
+        <p class="text-sm leading-relaxed text-muted">
+          Every database-backed app gets its own CloudNativePG cluster on Longhorn NVMe instead of
+          one shared Postgres instance. Eight run today (<code class="inline">authentik-postgres</code>
+          at 2 HA instances; Grafana, Immich, Vaultwarden, Mealie, n8n, Gatus, and qui at 1 each),
+          all enforcing <code class="inline">hostssl all all all scram-sha-256</code>. A bad Immich
+          upgrade never touches Authentik SSO or Vaultwarden.
+        </p>
+
+        <p class="text-sm leading-relaxed text-muted">
+          The best chain of self-inflicted wounds came from my <code class="inline">Zot</code> OCI
+          pull-through cache (<code class="inline">NodePort 30500</code>). All seven nodes mirror
+          <code class="inline">docker.io</code>, <code class="inline">ghcr.io</code>, and
+          <code class="inline">quay.io</code> through <code class="inline">http://127.0.0.1:30500</code>
+          with upstream HTTPS fallback, and lowering Zot's log level to
+          <code class="inline">warn</code> immediately stopped ~5,760/day
+          <code class="inline">/readyz</code> probe lines from flooding Loki.
+        </p>
+
+        <p class="text-sm leading-relaxed text-muted">
+          Then I hardened Zot across three PRs and hit every rake in the yard. Blocking anonymous
+          pushes with <code class="inline">defaultPolicy</code> sent
+          <code class="inline">zot-0</code> into <code class="inline">CrashLoopBackOff</code>
+          because Zot refuses <code class="inline">defaultPolicy</code> without an auth backend.
+          Fixed that, added a Prometheus <code class="inline">ServiceMonitor</code>, and opened
+          port 5000 in the <code class="inline">NetworkPolicy</code>. Instant
+          <code class="inline">TargetDown</code> with <code class="inline">401 Unauthorized</code>:
+          whenever <code class="inline">http.accessControl</code> is set, Zot locks
+          <code class="inline">/metrics</code> too unless you explicitly allow it:
+        </p>
+
+        <!-- Verified Zot accessControl Snippet -->
+        <div class="bg-surface/80 border border-hairline rounded-[2px] p-4 overflow-x-auto">
+          <div class="flex items-center justify-between text-[11px] text-subtle pb-2 mb-2 border-b border-hairline/70">
+            <span>infrastructure/platform/zot/release.yaml (config.json excerpt)</span>
+            <span class="text-cyan">json</span>
+          </div>
+          <pre class="text-[11px] sm:text-xs leading-relaxed text-ink/90"><code>"accessControl": {
+  "metrics": { "anonymousPolicy": ["read"] },
+  "repositories": {
+    "homelab/**": {
+      "policies": [{ "users": ["puller"], "actions": ["read"] }]
+    },
+    "**": { "anonymousPolicy": ["read"] }
+  }
+}</code></pre>
+        </div>
+
+        <p class="text-sm leading-relaxed text-muted">
+          One final pass narrowed NodePort <code class="inline">30500</code> ingress to the exact
+          seven node <code class="inline">/32</code> IPs plus each node's Flannel VTEP SNAT
+          <code class="inline">/32</code> (since cross-node NodePort traffic arrives SNAT'd from
+          <code class="inline">flannel.1</code>), and blocked external
+          <code class="inline">/metrics</code> via Traefik middleware, keeping ClusterIP scrapes
+          green.
+        </p>
+      </section>
+
+      <!-- 05: 03:00 RUNBOOKS, WATCHDOG & NVME WEAR -->
+      <section
+        id="runbooks"
+        data-section-index="4"
+        class="tui-box relative border border-hairline rounded-[2px] px-6 py-7 md:px-8 md:py-8 scroll-mt-24 space-y-4"
+      >
+        <span class="tui-legend absolute -top-2.5 left-4 bg-bg px-2 text-xs text-muted tracking-wide transition-colors">
+          05 / 03:00 runbooks, deadman switches &amp; nvme wear
+        </span>
+
+        <p class="text-sm leading-relaxed text-muted">
+          Because the repo is public, secrets use SOPS + multi-recipient Age (a dedicated cluster
+          key plus per-workstation keys that never leave their machines). Authentik fronts
+          internal UIs with ForwardAuth, OIDC, and a Jellyfin LDAP outpost, paired with PSA
+          <code class="inline">restricted</code>/<code class="inline">baseline</code> labels and
+          those 53 <code class="inline">NetworkPolicy</code> manifests.
+        </p>
+
+        <p class="text-sm leading-relaxed text-muted">
+          Prometheus and Alertmanager run alongside Alloy shipping host journals and pod logs to
+          Loki on RustFS S3. Independently, Gatus probes internal services, DNS ad-blocking, and
+          14-day TLS expiry, paging Discord and Gotify.
+        </p>
+
+        <p class="text-sm leading-relaxed text-muted">
+          To catch a silent Alertmanager outage, Alertmanager pushes Prometheus's always-firing
+          <code class="inline">Watchdog</code> heartbeat into Gatus every 5 minutes against a
+          15-minute TTL; silence pages Gotify and Discord. Naturally, on the day I merged it, Gatus went straight into
+          <code class="inline">CrashLoopBackOff</code> because I had left
+          <code class="inline">${WATCHDOG_TOKEN}</code> for a post-merge step. Loud failure,
+          lesson learned.
+        </p>
+
+        <p class="text-sm leading-relaxed text-muted">
+          The biggest day-to-day upgrade came from auditing my runbooks as if I were half-asleep
+          at 03:00. Commands had drifted quietly: <code class="inline">-l app=blocky</code> instead
+          of <code class="inline">app.kubernetes.io/name=blocky</code>,
+          <code class="inline">kubectl exec</code> missing <code class="inline">-c postgres</code>,
+          and <code class="inline">flux reconcile --with-source</code> on an
+          <code class="inline">ExternalArtifact</code> Kustomization. I live-verified every
+          read-only command, standardized all 16 runbooks around a "First 60 seconds" plus
+          blast-radius format, and wired CI to reject alert-to-runbook drift:
+        </p>
+
+        <!-- Verified validate_runbook_urls CI Check Snippet -->
+        <div class="bg-surface/80 border border-hairline rounded-[2px] p-4 overflow-x-auto">
+          <div class="flex items-center justify-between text-[11px] text-subtle pb-2 mb-2 border-b border-hairline/70">
+            <span>scripts/validate.sh (validate_runbook_urls)</span>
+            <span class="text-lavender">bash</span>
+          </div>
+          <pre class="text-[11px] sm:text-xs leading-relaxed text-ink/90"><code>if ! grep -Fq "${alert_name}" "${root_dir}/${rel_path}"; then
+  echo "ERROR - ${alert_name} missing in ${rel_path}" &gt;&amp;2
+  failed=1
+fi
+if ! grep -Eq '^\*\*Last verified\*\*: [0-9]{4}-[0-9]{2}-[0-9]{2}' \
+  "${file}"; then
+  echo "ERROR - ${base} missing Last verified date" &gt;&amp;2
+  failed=1
+fi</code></pre>
+        </div>
+
+        <p class="text-sm leading-relaxed text-muted">
+          The newest alerts watch the three Pi 5 NVMe drives under Longhorn. Consumer SSDs running
+          replicated Postgres wear out eventually, so SMART rules now fire on
+          <code class="inline">longhorn_disk_health == 0</code>,
+          <code class="inline">PercentageUsed &gt;= 85</code>,
+          <code class="inline">AvailableSpare &lt; 80</code>, or any
+          <code class="inline">MediaErrors</code>, linking straight to the drive-eviction steps in
+          <code class="inline">runbooks/longhorn-degraded-volume.md</code>.
+        </p>
+      </section>
+
+      <!-- 06: WHAT RUNS ON IT & WHAT WAS OVERKILL -->
+      <section
+        id="tradeoffs"
+        data-section-index="5"
+        class="tui-box relative border border-hairline rounded-[2px] px-6 py-7 md:px-8 md:py-8 scroll-mt-24 space-y-4"
+      >
+        <span class="tui-legend absolute -top-2.5 left-4 bg-bg px-2 text-xs text-muted tracking-wide transition-colors">
+          06 / what runs on it (and what was overkill)
+        </span>
+
+        <p class="text-sm leading-relaxed text-muted">
+          Underneath the plumbing, the shelf earns its power bill daily: Vaultwarden for
+          passwords, Immich for phone backups, Home Assistant, Mealie, n8n, Gatus, Gotify, and a
+          Jellyfin, Navidrome, and <code class="inline">*arr</code> media stack using Intel Quick
+          Sync.
+        </p>
+
+        <p class="text-sm leading-relaxed text-muted">
+          Plenty of this is unapologetically overkill for an apartment. Keyless Cosign verification
+          on a home Flux operator, 53 <code class="inline">NetworkPolicy</code> manifests, and
+          booting a 3-node <code class="inline">kind</code> E2E cluster on every merge to
+          <code class="inline">main</code> are objectively ridiculous for a living-room shelf.
+        </p>
+
+        <p class="text-sm leading-relaxed text-muted">
+          Yet the overkill is exactly why the cluster stays boring. Renovate opens PRs at 04:00 UTC
+          with a 3-day release soak and major Postgres bumps blocked; CI lints, renders every Helm
+          chart, checks SOPS encryption, and validates runbook parity before I look at the diff.
+          Most weeks, seven bare-metal nodes cost ten minutes of PR review over coffee.
+        </p>
+
+        <p class="text-sm leading-relaxed text-ink/90 pt-2 border-t border-hairline">
+          Next up is off-node disaster recovery to AWS S3 with Object Lock, CNPG point-in-time
+          recovery, and Glacier Deep Archive for old digitized family video tapes. If I break
+          anything rolling that out, at least I will have another post to write.
+        </p>
+      </section>
+
+      <!-- FOOTER NAVIGATION -->
+      <footer class="border border-hairline rounded-[2px] px-6 py-5 md:px-8 flex flex-wrap items-center justify-between gap-4 text-xs">
+        <div class="flex flex-wrap items-center gap-x-5 gap-y-2">
+          <a href="/" class="text-ink hover:text-cyan transition-colors">
+            [← back to jurczak.live]
+          </a>
+          <a
+            href="https://github.com/marcinjurczak/homelab"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="text-muted hover:text-cyan transition-colors"
+          >
+            [homelab repo ↗]
+          </a>
+          <a
+            href="https://github.com/marcinjurczak/homelab/blob/main/ARCHITECTURE.md"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="text-muted hover:text-lavender transition-colors"
+          >
+            [architecture.md ↗]
+          </a>
+        </div>
+        <button
+          type="button"
+          data-open-quick-jump
+          class="text-subtle hover:text-muted transition-colors cursor-pointer"
+        >
+          [press / to jump]
+        </button>
+      </footer>
+
+    </main>
+  </div>
+
+  <!-- QUICK JUMP MODAL (Triggered via `/` or clicking hints) -->
+  <div
+    id="quick-jump-modal"
+    class="fixed inset-0 z-50 hidden items-start justify-center bg-black/70 backdrop-blur-[2px] px-4 pt-[15vh]"
+    role="dialog"
+    aria-modal="true"
+    aria-label="Quick jump menu"
+  >
+    <div
+      id="quick-jump-panel"
+      class="relative w-full max-w-lg bg-surface border border-hairline-active rounded-[2px] shadow-2xl"
+    >
+      <span class="absolute -top-2.5 left-4 bg-surface px-2 text-xs text-cyan tracking-wide">
+        quick jump
+      </span>
+
+      <!-- Search Input -->
+      <div class="flex items-center gap-2.5 px-4 py-3.5 border-b border-hairline">
+        <span class="text-cyan text-sm select-none">&gt;</span>
+        <input
+          id="quick-jump-input"
+          type="text"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="type to filter..."
+          class="w-full bg-transparent text-sm text-ink placeholder-subtle focus:outline-none"
+        />
+        <kbd class="text-[11px] text-subtle border border-hairline px-1.5 py-0.5 rounded-[2px]">esc</kbd>
+      </div>
+
+      <!-- Filtered Command List -->
+      <ul
+        id="quick-jump-list"
+        class="max-h-72 overflow-y-auto py-2 text-sm divide-y divide-hairline/40"
+      ></ul>
+
+      <!-- Modal Footer Hint -->
+      <div class="px-4 py-2.5 border-t border-hairline flex items-center justify-between text-[11px] text-subtle">
+        <span>↑/↓ or ctrl+j/k to select</span>
+        <span>enter to run</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- STANDALONE SCRIPT: Scroll-Synced TOC, Keyboard Navigation & Quick Jump -->
+  <script>
+    (function () {
+      'use strict';
+
+      const sections = Array.from(document.querySelectorAll('main > section[id]'));
+      const navItems = Array.from(document.querySelectorAll('.nav-item'));
+      let activeIndex = 0;
+      let isProgrammaticScroll = false;
+      let programmaticScrollTimer = null;
+
+      function unlockProgrammaticScroll() {
+        isProgrammaticScroll = false;
+        if (programmaticScrollTimer) {
+          clearTimeout(programmaticScrollTimer);
+          programmaticScrollTimer = null;
+        }
+      }
+
+      function setActiveSection(index, shouldScroll = false) {
+        if (index < 0 || index >= sections.length) return;
+        activeIndex = index;
+        const targetId = sections[index].id;
+
+        sections.forEach((sec, i) => {
+          sec.classList.toggle('is-focused', i === index);
+        });
+
+        navItems.forEach((link) => {
+          const isMatch = link.dataset.navTarget === targetId;
+          const idxSpan = link.querySelector('.nav-idx');
+          link.classList.toggle('text-ink', isMatch);
+          link.classList.toggle('text-muted', !isMatch);
+          if (idxSpan) {
+            idxSpan.classList.toggle('text-cyan', isMatch);
+            idxSpan.classList.toggle('text-subtle', !isMatch);
+          }
+        });
+
+        if (shouldScroll) {
+          isProgrammaticScroll = true;
+          clearTimeout(programmaticScrollTimer);
+          programmaticScrollTimer = setTimeout(unlockProgrammaticScroll, 800);
+          sections[index].scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      }
+
+      let scrollRafId = null;
+
+      function syncActiveSectionFromScroll() {
+        scrollRafId = null;
+        if (isProgrammaticScroll || sections.length === 0) return;
+
+        const scrollY = window.scrollY;
+        const viewportHeight = window.innerHeight;
+        const docHeight = document.documentElement.scrollHeight;
+        const maxScroll = docHeight - viewportHeight;
+        if (maxScroll <= 0) return;
+
+        const progress = Math.min(Math.max(scrollY / maxScroll, 0), 1);
+        const firstRect = sections[0].getBoundingClientRect();
+        const lastRect = sections[sections.length - 1].getBoundingClientRect();
+        const firstTop = firstRect.top + scrollY;
+        const firstMid = firstTop + firstRect.height / 2;
+        const lastMid = lastRect.top + scrollY + lastRect.height / 2;
+
+        const topAnchor = Math.max(firstTop + 1, Math.min(viewportHeight * 0.22, firstMid));
+        const bottomAnchor = Math.max(topAnchor, lastMid - maxScroll);
+        const viewportAnchor = topAnchor + Math.pow(progress, 1.5) * (bottomAnchor - topAnchor);
+        const docAnchor = scrollY + viewportAnchor;
+
+        let nextIndex = 0;
+        for (let i = 0; i < sections.length; i++) {
+          const secTop = sections[i].getBoundingClientRect().top + scrollY;
+          if (secTop <= docAnchor) {
+            nextIndex = i;
+          }
+        }
+
+        if (nextIndex !== activeIndex) {
+          setActiveSection(nextIndex, false);
+        }
+      }
+
+      window.addEventListener(
+        'scroll',
+        () => {
+          if (scrollRafId === null) {
+            scrollRafId = window.requestAnimationFrame(syncActiveSectionFromScroll);
+          }
+        },
+        { passive: true }
+      );
+      window.addEventListener('scrollend', unlockProgrammaticScroll, { passive: true });
+      window.addEventListener('wheel', unlockProgrammaticScroll, { passive: true });
+      window.addEventListener('touchstart', unlockProgrammaticScroll, { passive: true });
+      window.addEventListener(
+        'resize',
+        () => {
+          if (scrollRafId === null) {
+            scrollRafId = window.requestAnimationFrame(syncActiveSectionFromScroll);
+          }
+        },
+        { passive: true }
+      );
+
+      navItems.forEach((link, idx) => {
+        link.addEventListener('click', (e) => {
+          e.preventDefault();
+          setActiveSection(idx, true);
+        });
+      });
+
+      /* =========================================================================
+       * QUICK JUMP MODAL (`/`)
+       * ========================================================================= */
+      const modal = document.getElementById('quick-jump-modal');
+      const modalInput = document.getElementById('quick-jump-input');
+      const modalList = document.getElementById('quick-jump-list');
+
+      const COMMANDS = [
+        { label: '01 / Why Over-Engineer a Shelf', hint: '01', action: () => setActiveSection(0, true) },
+        { label: '02 / Hardware & Keeping rpi4-1 Alive', hint: '02', action: () => setActiveSection(1, true) },
+        { label: '03 / Flux Waves, CRD Fights & No Auto-Rollback', hint: '03', action: () => setActiveSection(2, true) },
+        { label: '04 / Networking, Data & The Zot Trilogy', hint: '04', action: () => setActiveSection(3, true) },
+        { label: '05 / 03:00 Runbooks, Watchdog & NVMe Wear', hint: '05', action: () => setActiveSection(4, true) },
+        { label: '06 / What Runs on It (and What Was Overkill)', hint: '06', action: () => setActiveSection(5, true) },
+        { label: 'Back to jurczak.live', hint: 'g', action: () => { window.location.href = '/'; } },
+        {
+          label: 'Open homelab on GitHub',
+          hint: '↗',
+          action: () => window.open('https://github.com/marcinjurczak/homelab', '_blank', 'noopener'),
+        },
+        {
+          label: 'Open ARCHITECTURE.md',
+          hint: '↗',
+          action: () =>
+            window.open(
+              'https://github.com/marcinjurczak/homelab/blob/main/ARCHITECTURE.md',
+              '_blank',
+              'noopener'
+            ),
+        },
+      ];
+
+      let filteredCommands = [...COMMANDS];
+      let selectedCmdIndex = 0;
+
+      function renderQuickJumpList() {
+        if (filteredCommands.length === 0) {
+          modalList.innerHTML =
+            '<li class="px-4 py-3 text-xs text-subtle">No matching commands.</li>';
+          return;
+        }
+
+        modalList.innerHTML = filteredCommands
+          .map((cmd, idx) => {
+            const isSelected = idx === selectedCmdIndex;
+            return `
+              <li>
+                <button
+                  type="button"
+                  data-cmd-idx="${idx}"
+                  class="w-full px-4 py-2.5 flex items-center justify-between text-left transition-colors cursor-pointer ${
+                    isSelected ? 'bg-hairline/70 text-ink' : 'text-muted hover:text-ink hover:bg-hairline/30'
+                  }"
+                >
+                  <span class="flex items-center gap-2.5">
+                    <span class="text-xs ${isSelected ? 'text-cyan' : 'text-transparent'}">›</span>
+                    <span>${cmd.label}</span>
+                  </span>
+                  <span class="text-xs text-subtle">${cmd.hint}</span>
+                </button>
+              </li>`;
+          })
+          .join('');
+
+        modalList.querySelectorAll('button[data-cmd-idx]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const idx = Number(btn.dataset.cmdIdx);
+            executeCommand(idx);
+          });
+        });
+      }
+
+      function executeCommand(idx) {
+        const cmd = filteredCommands[idx];
+        closeQuickJump();
+        if (cmd && typeof cmd.action === 'function') {
+          cmd.action();
+        }
+      }
+
+      function openQuickJump() {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        modalInput.value = '';
+        filteredCommands = [...COMMANDS];
+        selectedCmdIndex = 0;
+        renderQuickJumpList();
+        setTimeout(() => modalInput.focus(), 10);
+      }
+
+      function closeQuickJump() {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        modalInput.blur();
+      }
+
+      document.querySelectorAll('[data-open-quick-jump]').forEach((btn) => {
+        btn.addEventListener('click', openQuickJump);
+      });
+
+      modalInput.addEventListener('input', (e) => {
+        const q = e.target.value.trim().toLowerCase();
+        filteredCommands = COMMANDS.filter(
+          (cmd) =>
+            cmd.label.toLowerCase().includes(q) || cmd.hint.toLowerCase().includes(q)
+        );
+        selectedCmdIndex = 0;
+        renderQuickJumpList();
+      });
+
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal) closeQuickJump();
+      });
+
+      document.addEventListener('keydown', (e) => {
+        const isModalOpen = !modal.classList.contains('hidden');
+        const activeTag = document.activeElement?.tagName;
+        const isTyping =
+          activeTag === 'INPUT' ||
+          activeTag === 'TEXTAREA' ||
+          document.activeElement?.isContentEditable;
+
+        if (isModalOpen) {
+          if (e.key === 'Escape') {
+            e.preventDefault();
+            closeQuickJump();
+          } else if (e.key === 'ArrowDown' || (e.ctrlKey && e.key === 'j')) {
+            e.preventDefault();
+            if (filteredCommands.length > 0) {
+              selectedCmdIndex = (selectedCmdIndex + 1) % filteredCommands.length;
+              renderQuickJumpList();
+            }
+          } else if (e.key === 'ArrowUp' || (e.ctrlKey && e.key === 'k')) {
+            e.preventDefault();
+            if (filteredCommands.length > 0) {
+              selectedCmdIndex =
+                (selectedCmdIndex - 1 + filteredCommands.length) % filteredCommands.length;
+              renderQuickJumpList();
+            }
+          } else if (e.key === 'Enter') {
+            e.preventDefault();
+            executeCommand(selectedCmdIndex);
+          }
+          return;
+        }
+
+        if (isTyping || e.metaKey || e.ctrlKey || e.altKey) return;
+
+        if (e.key === '/') {
+          e.preventDefault();
+          openQuickJump();
+        } else if (e.key === 'j') {
+          e.preventDefault();
+          setActiveSection(Math.min(activeIndex + 1, sections.length - 1), true);
+        } else if (e.key === 'k') {
+          e.preventDefault();
+          setActiveSection(Math.max(activeIndex - 1, 0), true);
+        } else if (e.key === 'g') {
+          e.preventDefault();
+          window.location.href = '/';
+        } else if (e.key >= '1' && e.key <= '6') {
+          e.preventDefault();
+          setActiveSection(Number(e.key) - 1, true);
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

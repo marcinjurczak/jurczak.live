@@ -32,7 +32,7 @@ flowchart LR
   end
 
   subgraph CICD["Keyless GitHub Actions CI/CD (OIDC)"]
-    GHA["GitHub Actions<br/>Immutable owner_id + repo_id"] -- "environment:production" --> DeployRole["Deploy Role<br/>s3:PutObject (2 keys) + CreateInvalidation"]
+    GHA["GitHub Actions<br/>Immutable owner_id + repo_id"] -- "environment:production" --> DeployRole["Deploy Role<br/>s3:PutObject (site + blog/*) + CreateInvalidation"]
     DeployRole --> S3
     DeployRole --> CF
     GHA -- "same-repo PR / weekly drift" --> PlanRole["Read-Only Plan Role<br/>Zero AWS Writes · No Paid CE APIs"]
@@ -52,7 +52,7 @@ flowchart LR
 | --- | --- | --- |
 | **Private S3 Origin** | `BucketOwnerEnforced`, Block Public Access (all 4 flags), SSE-S3 (`AES256`) with `blocked_encryption_types = ["SSE-C"]`, HTTPS-only bucket policy | `prevent_destroy = true`, 30d/90d noncurrent expiration, expired delete-marker cleanup |
 | **CloudFront & Edge** | SigV4 OAC scoped by `AWS:SourceArn` + `AWS:SourceAccount`, AWS WAFv2 (Common Rules, IP Reputation, 1,000 req/5m IP limit), `Managed-SecurityHeadersPolicy` + `<meta>` CSP | `prevent_destroy = true` on distribution, `TLSv1.2_2021` on custom domains, `86400s` 403/404 error cache |
-| **Keyless Deploy OIDC** | `portfolio-github-actions-deploy` locked to `environment:production` (`main` branch, immutable GitHub numeric `owner_id` & `repo_id`) | Only `s3:PutObject` on `index.html` + `favicon.svg` and `cloudfront:CreateInvalidation` |
+| **Keyless Deploy OIDC** | `portfolio-github-actions-deploy` locked to `environment:production` (`main` branch, immutable GitHub numeric `owner_id` & `repo_id`) | Only `s3:PutObject` on `index.html`, `favicon.svg`, `blog/*` and `cloudfront:CreateInvalidation` |
 | **Read-Only Plan OIDC** | `portfolio-github-actions-tf-plan` locked to same-repo PRs (`:pull_request`) and `main` drift checks (`:ref:refs/heads/main`) | Strictly read-only, never trusted by forks, excludes paid `ce:GetCostAndUsage`; `apply` stays manual via AWS SSO |
 | **Remote State & Locking** | Terraform 1.10+ native S3 lockfiles (`use_lockfile = true`, `encrypt = true`), no DynamoDB table required | `prevent_destroy = true`, 90d version history, automated `.tflock` expired delete-marker cleanup |
 | **CI Policy Gates** | `terraform fmt -check`, `terraform validate` (`-lockfile=readonly`), Trivy IaC config scan (`HIGH,CRITICAL`) pinned by commit SHA | `budget_alert_email` marked `sensitive = true`; 12-digit AWS account IDs redacted in PR plan comments |
