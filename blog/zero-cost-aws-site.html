@@ -188,7 +188,7 @@
           >
             [github.com/marcinjurczak/jurczak.live &nearr;]
           </a>
-          <span class="text-subtle">PRs #1&ndash;#6 &middot; eu-north-1 + us-east-1</span>
+          <span class="text-subtle">Terraform &middot; OIDC &middot; CloudFront FREE &middot; eu-north-1 + us-east-1</span>
         </div>
       </header>
 
@@ -214,7 +214,7 @@
         <p class="text-sm leading-relaxed text-muted">
           The centerpiece is AWS's <span class="text-ink">CloudFront Flat-Rate FREE Plan</span>
           (<span class="text-ink">aws_<wbr />pricingplanmanager_<wbr />subscription</span> with
-          <span class="text-ink">plan_tier = "FREE"</span>, wired in PR #1). Unlike classic pay-as-you-go free
+          <span class="text-ink">plan_tier = "FREE"</span>). Unlike classic pay-as-you-go free
           tier where an unexpected traffic spike bills your card, the Flat-Rate FREE plan bundles 1M requests/month,
           100 GB transfer, 5 GB of S3 storage credits, DDoS protection, and an attached
           <span class="text-ink">AWS WAFv2</span> Web ACL (<span class="text-ink">AWSManagedRulesCommonRuleSet</span>,
@@ -259,7 +259,7 @@ Private S3 Bucket (eu-north-1, Block Public Access, SSE-S3, no SSE-C)
           <span class="text-ink">custom_error_response</span>. Second, native S3 Terraform state locking
           (<span class="text-ink">.tflock</span> files) creates and deletes lock objects on every run; on a
           versioned bucket, those expired delete markers accumulate forever unless you add a
-          <span class="text-ink">cleanup-expired-delete-markers</span> lifecycle rule (PR #1). I also added
+          <span class="text-ink">cleanup-expired-delete-markers</span> lifecycle rule. I also added
           <span class="text-ink">blocked_encryption_types = ["SSE-C"]</span> alongside free SSE-S3 AES256 to
           block ransomware-style customer-supplied key uploads, and
           <span class="text-ink">lifecycle { prevent_destroy = true }</span> on the CloudFront distribution so
@@ -279,8 +279,7 @@ Private S3 Bucket (eu-north-1, Block Public Access, SSE-S3, no SSE-C)
         <p class="text-sm leading-relaxed text-ink/90">
           Most personal AWS repos either paste static IAM keys into GitHub Secrets or grant one OIDC role
           <span class="text-ink">AdministratorAccess</span> and call it a day. Both defeat the point of
-          least privilege. In <span class="text-ink">infra/github_oidc.tf</span> (PR #3, extended in PRs #5
-          and #6), CI is split into two completely separate keyless OIDC roles, and neither one can run
+          least privilege. In <span class="text-ink">infra/github_oidc.tf</span>, CI is split into two completely separate keyless OIDC roles, and neither one can run
           <span class="text-ink">terraform apply</span>.
         </p>
 
@@ -352,7 +351,7 @@ statement {
         </p>
 
         <p class="text-sm leading-relaxed text-muted">
-          In <span class="text-ink">infra/budgets.tf</span> (PR #1), I imported
+          In <span class="text-ink">infra/budgets.tf</span>, I imported
           <span class="text-ink">Default-Services-Monitor</span> and
           <span class="text-ink">Default-Services-Subscription</span> into Terraform and dropped the daily
           alert threshold to <span class="text-ink">$1.00</span> absolute
@@ -368,7 +367,7 @@ statement {
         <p class="text-sm leading-relaxed text-muted">
           Then I wired <span class="text-ink">aquasecurity/trivy-action</span> (pinned by commit SHA,
           <span class="text-ink">severity: HIGH,CRITICAL</span>, <span class="text-ink">exit-code: 1</span>)
-          into <span class="text-ink">.github/<wbr />workflows/<wbr />terraform-validate.yml</span> (PR #2). Trivy immediately
+          into <span class="text-ink">.github/<wbr />workflows/<wbr />terraform-validate.yml</span>. Trivy immediately
           flagged five findings. Every single one turned out to be a genuine cost-versus-compliance tension,
           not a bug, so I documented each decision explicitly in <span class="text-ink">infra/.trivyignore.yaml</span>
           instead of weakening the scan severity:
@@ -439,9 +438,9 @@ misconfigurations:
         </div>
 
         <p class="text-sm leading-relaxed text-muted">
-          To keep S3 origin requests essentially zero between deploys, PR #1 also raised
+          To keep S3 origin requests essentially zero between deploys, I initially raised
           <span class="text-ink">error_caching_min_ttl</span> to <span class="text-ink">86400</span> on
-          initial error responses and set <span class="text-ink">s-maxage=31536000</span> on static uploads
+          error responses and set <span class="text-ink">s-maxage=31536000</span> on static uploads
           while keeping browser caching short (<span class="text-ink">max-age=300, must-revalidate</span>),
           since <span class="text-ink">deploy.yml</span> already invalidates <span class="text-ink">/*</span>
           on every push.
@@ -466,8 +465,8 @@ misconfigurations:
         </p>
 
         <p class="text-sm leading-relaxed text-muted">
-          Running WAFv2 and SigV4 OAC on the backend while shipping <span class="text-ink">script-src 'unsafe-inline'</span>
-          and two third-party script CDNs on the frontend felt absurd. In PR #6, I ripped both out completely:
+          Running WAFv2 and SigV4 OAC at the edge while shipping <span class="text-ink">script-src 'unsafe-inline'</span>
+          and two third-party script CDNs in the browser was security theater. I ripped both out:
         </p>
 
         <ul class="space-y-2 text-sm text-muted list-disc pl-5">
@@ -518,7 +517,7 @@ misconfigurations:
           Lambda@Edge would solve it, but Lambda@Edge has no Always Free tier.
           <span class="text-ink">CloudFront Functions</span> (<span class="text-ink">cloudfront-js-2.0</span>)
           run in sub-millisecond viewer-request edge sandboxes and include 2 million free invocations every month.
-          A short function in <span class="text-ink">infra/functions/url-rewrite.js</span> (PR #6) solved both
+          A short function in <span class="text-ink">infra/functions/url-rewrite.js</span> solved both
           clean blog URLs and a case-insensitive <span class="text-ink">/cv</span> redirect to
           <span class="text-ink">cv.jurczak.site</span>:
         </p>
@@ -562,7 +561,7 @@ function handler(event) {
           path segment for a dot prevents dotted directories like <span class="text-ink">/v1.0/page</span>
           from being misclassified as static files, while lowercasing handles <span class="text-ink">/CV</span>
           cleanly. Pair that with a dedicated TUI <span class="text-ink">404.html</span>
-          for actual missing paths (300s TTL in PR #6), and the whole site behaves like a proper web server
+          for actual missing paths (300s error TTL), and the whole site behaves like a proper web server
           with zero origin compute, zero static AWS keys, and a billing dashboard that stays flat at $0.00.
         </p>
       </section>
