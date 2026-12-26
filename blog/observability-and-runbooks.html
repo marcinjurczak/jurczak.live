@@ -212,7 +212,8 @@
 
         <p class="text-sm leading-relaxed text-muted">
           <span class="text-ink font-semibold">Duplicate k3s scrapes:</span> Because k3s compiles the API server,
-          controller manager, scheduler, kube-proxy, and kubelet into a single binary, default
+          controller manager, scheduler, kube-proxy, and kubelet into a single binary and exposes them on shared
+          metrics endpoints, default
           <span class="text-ink">kube-prometheus-stack</span> ServiceMonitors scraped the same
           <span class="text-ink">apiserver_*</span> and <span class="text-ink">etcd_*</span> metrics over and
           over under four different jobs. That inflated TSDB head series and corrupted the API Server Request p99
@@ -245,7 +246,8 @@ kubeScheduler:
           (PR #124). Meanwhile, <span class="text-ink">apps/n8n/servicemonitor.yaml</span> matched a nonexistent
           <span class="text-ink">app.kubernetes.io/component: main</span> label (zero targets scraped), and
           <span class="text-ink">TraefikServiceHigh5xxRate</span> grouped by <span class="text-ink">service</span>
-          (which Prometheus overwrote to <span class="text-ink">traefik-metrics</span>!) instead of
+          (which Prometheus overwrote to <span class="text-ink">traefik-metrics</span> because
+          <span class="text-ink">honorLabels: false</span> renames the scraped label!) instead of
           <span class="text-ink">exported_service</span> across 24 real backend services (PR #153).
         </p>
 
@@ -381,7 +383,9 @@ monitoring_prometheus-watchdog/external?success=true
   labels: { severity: critical }</code></pre>
 
         <p class="text-sm leading-relaxed text-muted">
-          Paired with <span class="text-ink">LonghornDiskUnhealthy</span>
+          Consumer NVMe controllers start at 100% spare blocks, so warning below 80% gives weeks to order
+          a replacement while 20% or any <span class="text-ink">MediaErrors</span>/<span class="text-ink">CriticalWarning</span>
+          means evacuate now. Paired with <span class="text-ink">LonghornDiskUnhealthy</span>
           (<span class="text-ink">longhorn_disk_health == 0</span>) and <span class="text-ink">smartctl -a /dev/nvme0n1</span>
           plus eviction steps in <span class="text-ink">runbooks/<wbr />longhorn-degraded-volume.md</span>, a worn
           drive now triggers a calm daytime replacement instead of a midnight rebuild. In PR #182, I applied the
