@@ -10,7 +10,7 @@
   <title>Public-Repo Homelab Security Without Locking Yourself Out - Marcin Jurczak</title>
   <meta
     name="description"
-    content="Hardening a public bare-metal k3s GitOps repository with SOPS + Age, Zot registry accessControl, isolated ARC DinD runners, non-SUPERUSER CNPG, Authentik SSO + LDAP, Tailscale Split DNS, and kured-safe PDBs."
+    content="Hardening a public bare-metal k3s GitOps repository with SOPS + Age, Zot registry accessControl, rootless unprivileged ARC runners, non-SUPERUSER CNPG, Authentik SSO + LDAP, Tailscale Split DNS, and kured-safe PDBs."
   />
   <link rel="canonical" href="https://jurczak.live/blog/public-homelab-security" />
 
@@ -43,7 +43,7 @@
       "@context": "https://schema.org",
       "@type": "BlogPosting",
       "headline": "Public-Repo Homelab Security Without Locking Yourself Out",
-      "description": "Hardening a public bare-metal k3s GitOps repository with SOPS + Age, Zot registry accessControl, isolated ARC DinD runners, non-SUPERUSER CNPG, Authentik SSO + LDAP, Tailscale Split DNS, and kured-safe PDBs.",
+      "description": "Hardening a public bare-metal k3s GitOps repository with SOPS + Age, Zot registry accessControl, rootless unprivileged ARC runners, non-SUPERUSER CNPG, Authentik SSO + LDAP, Tailscale Split DNS, and kured-safe PDBs.",
       "author": {
         "@type": "Person",
         "name": "Marcin Jurczak",
@@ -291,7 +291,8 @@ spec:
             (<span class="text-ink">10.42.0.0/32</span> through <span class="text-ink">10.42.6.0/32</span>,
             since cross-node NodePort traffic arrives SNAT'd from <span class="text-ink">flannel.1</span>!),
             blocked external <span class="text-ink">https:/<wbr />/<wbr />zot.&lt;domain&gt;/<wbr />metrics</span> via Traefik
-            <span class="text-ink">Middleware/zot-deny-metrics</span> while keeping internal ClusterIP scrapes
+            <span class="text-ink">Middleware/zot-deny-metrics</span> (with <span class="text-ink">priority: 100</span>
+            so it always beats the default route) while keeping internal ClusterIP scrapes
             alive, added a dedicated read-only <span class="text-ink">puller</span> htpasswd account for
             private <span class="text-ink">homelab/**</span> images, and promoted <span class="text-ink">zot</span>
             to Pod Security Admission <span class="text-ink">enforce: restricted</span>.
@@ -321,8 +322,9 @@ routes:
         </span>
 
         <p class="text-sm leading-relaxed text-ink/90">
-          Running self-hosted GitHub Actions Runner Controller (ARC) Docker-in-Docker pods inside your home LAN
-          for a public repository is a textbook footgun if you get the boundaries wrong. One malicious fork PR
+          Running self-hosted GitHub Actions Runner Controller (ARC) pods inside your home LAN for a public
+          repository is a textbook footgun if you get the boundaries wrong, especially when they start out
+          with <span class="text-ink">privileged: true</span> Docker-in-Docker sidecars. One malicious fork PR
           could pivot straight into your cluster API or LAN appliances.
         </p>
 
@@ -336,14 +338,21 @@ routes:
         </p>
 
         <p class="text-sm leading-relaxed text-muted">
-          Inside the cluster, PRs #89 and #104 wrapped the runner pods in defense in depth:
-          <span class="text-ink">automountServiceAccountToken: false</span> (zero Kubernetes API token mounted),
-          strict resource limits (<span class="text-ink">dind</span> capped at 2Gi RAM / 8Gi ephemeral storage,
-          <span class="text-ink">runner</span> at 1Gi / 4Gi, inner Docker <span class="text-ink">json-file</span>
-          logs rotated at 10m x 3), a <span class="text-ink">nodeAffinity</span> <span class="text-ink">NotIn</span>
-          rule keeping ARM64 runners off <span class="text-ink">rpi4-1</span> (4 GB RAM / 32 GB SD card), and an
-          egress <span class="text-ink">NetworkPolicy</span> that blocks all RFC1918, Tailscale CGNAT, and
-          link-local ranges:
+          Inside the cluster, hardening took three passes. First, PR #89 bounded the DinD sidecars and added a
+          <span class="text-ink">nodeAffinity</span> <span class="text-ink">NotIn</span> rule keeping ARM64
+          runners off <span class="text-ink">rpi4-1</span> (4 GB RAM / 32 GB SD card). Then PR #91 asked the
+          better question: why run privileged DinD on a public repo at all? Auditing every workflow showed only
+          Renovate touched Docker, so PR #91 ripped out the <span class="text-ink">dind</span> sidecars across
+          both x64 and arm64 scale sets (Renovate now runs directly on Node 24 via
+          <span class="text-ink">npm ci --ignore-scripts</span>). Finally, PR #104 and follow-up
+          security-context hardening locked both runner sets down to PSA <span class="text-ink">restricted</span>:
+          <span class="text-ink">runAsNonRoot: true</span>,
+          <span class="text-ink">allowPrivilegeEscalation: false</span>,
+          <span class="text-ink">capabilities.drop: [ALL]</span>,
+          <span class="text-ink">seccompProfile.type: RuntimeDefault</span>,
+          <span class="text-ink">automountServiceAccountToken: false</span>, bounded resources (1Gi/2Gi RAM,
+          4Gi ephemeral storage), and an egress <span class="text-ink">NetworkPolicy</span> blocking RFC1918,
+          Tailscale CGNAT, and link-local ranges:
         </p>
 
         <pre class="bg-bg border border-hairline rounded-[2px] p-4 text-[11px] leading-relaxed text-ink overflow-x-auto"><code># infrastructure/platform/arc-runners/networkpolicy.yaml (PR #104)
@@ -396,7 +405,8 @@ egress:
           <span class="text-ink">SUPERUSER</span> privileges left over from initial extension setup. PR #102
           revoked <span class="text-ink">SUPERUSER</span> on both (after confirming Immich's
           <span class="text-ink">vchord</span>, <span class="text-ink">cube</span>, and
-          <span class="text-ink">earthdistance</span> extensions were already installed) and scaled
+          <span class="text-ink">earthdistance</span> extensions were already installed, since creating new C
+          extensions requires <span class="text-ink">SUPERUSER</span> while querying them does not) and scaled
           <span class="text-ink">authentik-postgres</span> to two HA instances. PRs #118 and #155 enforced
           <span class="text-ink">sslmode=require</span> on client database connections and locked down Loki's
           ruler API.
