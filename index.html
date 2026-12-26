@@ -545,7 +545,7 @@
             <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
               <h2 class="text-base font-semibold text-ink">
                 <a href="blog/homelab.html" class="hover:text-cyan transition-colors">
-                  Running Production Patterns at Home: A Bare-Metal GitOps Homelab
+                  Over-Engineering a Shelf: Notes from a 7-Node GitOps Homelab
                 </a>
               </h2>
             </div>
@@ -560,9 +560,9 @@
           </div>
 
           <p class="text-sm leading-relaxed text-muted">
-            Architecture, motivation, and operational tradeoffs behind a 7-node multi-arch k3s
-            cluster - covering the multi-wave FluxCD DAG, 8 CloudNativePG clusters on Longhorn
-            NVMe, zero-port-forwarding access via Tailscale, CI validation, and 03:00 runbooks.
+            What actually broke, what I ripped out, and which production habits earned their keep
+            on a 7-node multi-arch k3s cluster: FluxCD wave splits, CRD fights, Zot 401s, ARC
+            runner lock-downs, and 03:00 runbooks.
           </p>
 
           <div class="flex flex-wrap items-center gap-4 pt-1 text-xs">
@@ -1264,7 +1264,7 @@
         { label: 'Jump to Stack', hint: '05', action: () => setActiveSection(4, true) },
         { label: 'Jump to Contact / Links', hint: '06', action: () => setActiveSection(5, true) },
         {
-          label: 'Read: Bare-Metal GitOps Homelab',
+          label: 'Read: Over-Engineering a Shelf (7-Node Homelab)',
           hint: 'blog',
           action: () => { window.location.href = 'blog/homelab.html'; },
         },
