@@ -270,9 +270,10 @@
           solved the ordering cleanly. All eight PostgreSQL clusters get dedicated
           <code class="bg-surface border border-hairline rounded-[2px] px-1.5 py-0.5 text-[0.82em] text-ink">ObjectStore</code>
           CRs with <code class="bg-surface border border-hairline rounded-[2px] px-1.5 py-0.5 text-[0.82em] text-ink">zstd</code>
-          compression and staggered 6-field nightly schedules from
+          compression and staggered 6-field CNPG cron schedules (leading seconds field) from
           <code class="bg-surface border border-hairline rounded-[2px] px-1.5 py-0.5 text-[0.82em] text-ink">00:05</code>
           to <code class="bg-surface border border-hairline rounded-[2px] px-1.5 py-0.5 text-[0.82em] text-ink">00:40 UTC</code>
+          so nightly base backups do not hammer the Pi 5 NVMe pool and home uplink at once
           (<code class="bg-surface border border-hairline rounded-[2px] px-1.5 py-0.5 text-[0.82em] text-ink">authentik-postgres</code>
           uses <code class="bg-surface border border-hairline rounded-[2px] px-1.5 py-0.5 text-[0.82em] text-ink">prefer-standby</code>).
         </p>
@@ -327,8 +328,9 @@
           <code class="bg-surface border border-hairline rounded-[2px] px-1.5 py-0.5 text-[0.82em] text-ink">84</code>
           (3 × 2 × 14) to line up with S3 Object Lock. Second, k3s encrypts CA certificates inside
           the snapshot using <code class="bg-surface border border-hairline rounded-[2px] px-1.5 py-0.5 text-[0.82em] text-ink">/var/lib/rancher/k3s/server/token</code>.
-          Without an offline copy of that token next to your SOPS Age key, a fresh restore will not
-          boot.
+          Without an offline copy of that token next to your SOPS Age key,
+          <code class="bg-surface border border-hairline rounded-[2px] px-1.5 py-0.5 text-[0.82em] text-ink">k3s server --cluster-reset</code>
+          cannot decrypt the bootstrap data inside the snapshot and a fresh cluster will not boot.
         </p>
 
         <p class="text-sm leading-relaxed text-muted">
