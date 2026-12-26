@@ -26,6 +26,7 @@
   <meta property="og:image" content="https://jurczak.live/og-image.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Pushing AWS Security and IaC to $0.00/month for a Personal Site - jurczak.live" />
 
   <!-- Twitter Card -->
   <meta name="twitter:card" content="summary_large_image" />
@@ -42,13 +43,16 @@
       "@context": "https://schema.org",
       "@type": "BlogPosting",
       "headline": "Pushing AWS Security and IaC to $0.00/month for a Personal Site",
+      "description": "How jurczak.live runs private S3 OAC, CloudFront Flat-Rate FREE with bundled WAFv2, split keyless GitHub OIDC roles, $1 cost guardrails, and a 16 KB CSS bundle at strictly $0.00/month.",
       "author": {
         "@type": "Person",
         "name": "Marcin Jurczak",
         "url": "https://jurczak.live/"
       },
       "datePublished": "2026-12-26",
+      "dateModified": "2026-12-26",
       "url": "https://jurczak.live/blog/zero-cost-aws-site",
+      "mainEntityOfPage": "https://jurczak.live/blog/zero-cost-aws-site",
       "image": "https://jurczak.live/og-image.png"
     }
   </script>
@@ -234,14 +238,15 @@
         <pre class="bg-bg border border-hairline rounded-[2px] p-4 text-[11px] leading-relaxed text-ink overflow-x-auto"><code>Browser (HTTPS/HTTP3)
   │
   ▼
-CloudFront Flat-Rate FREE ($0/mo cap) + WAFv2 (Common, IP Rep, 1k/5m rate limit)
-  ├── Viewer Request: CloudFront Function (clean URLs + /cv -&gt; cv.jurczak.site)
+CloudFront Flat-Rate FREE ($0/mo cap) + WAFv2
+(Common Rules, IP Rep, 1k req/5m per-IP limit)
+  ├── Viewer Request: CF Function (clean URLs + /cv -&gt; cv.jurczak.site)
   ├── Managed-SecurityHeadersPolicy + HTML &lt;meta&gt; strict CSP
   └── OAC SigV4 (s3:GetObject ONLY, no s3:ListBucket)
         │
         ▼
-Private S3 Bucket (eu-north-1, Block Public Access, SSE-S3 AES256, SSE-C blocked)
-  └── Missing key returns 403 -&gt; CloudFront maps 403 &amp; 404 -&gt; /404.html</code></pre>
+Private S3 Bucket (eu-north-1, Block Public Access, SSE-S3, no SSE-C)
+  └── Missing key -&gt; 403 -&gt; CloudFront maps 403 &amp; 404 -&gt; /404.html</code></pre>
 
         <p class="text-sm leading-relaxed text-muted">
           Two S3 details also tripped me up along the way. First, keeping the bucket genuinely private with
@@ -303,7 +308,7 @@ Private S3 Bucket (eu-north-1, Block Public Access, SSE-S3 AES256, SSE-C blocked
           on the Monday schedule fails the workflow to flag live AWS drift.
         </p>
 
-        <pre class="bg-bg border border-hairline rounded-[2px] p-4 text-[11px] leading-relaxed text-ink overflow-x-auto"><code># infra/github_oidc.tf: strictly read-only plan role (zero write/delete perms)
+        <pre class="bg-bg border border-hairline rounded-[2px] p-4 text-[11px] leading-relaxed text-ink overflow-x-auto"><code># infra/github_oidc.tf: read-only plan role (zero write/delete perms)
 # Excludes ce:GetCostAndUsage / ce:GetCostForecast ($0.01 per API request!).
 statement {
   sid    = "ReadAnomalyDetectionAndCostTags"
@@ -370,15 +375,27 @@ statement {
         <pre class="bg-bg border border-hairline rounded-[2px] p-4 text-[11px] leading-relaxed text-ink overflow-x-auto"><code># infra/.trivyignore.yaml: five explicit $0.00/mo tradeoffs
 misconfigurations:
   - id: AVD-AWS-0089
-    statement: "S3 access logging disabled by design under $0.00/mo constraint (incurs S3 PUT charges)."
+    statement: &gt;
+      S3 access logging disabled by design under $0.00/mo constraint
+      (incurs S3 PUT charges).
   - id: AVD-AWS-0132
-    statement: "SSE-S3 (AES256) used instead of KMS CMK ($1.00/mo per key); SSE-C is explicitly blocked."
+    statement: &gt;
+      SSE-S3 (AES256) used instead of KMS CMK ($1.00/mo per key);
+      SSE-C is explicitly blocked.
   - id: AVD-AWS-0010
-    statement: "CloudFront standard access logging disabled by design under $0.00/mo constraint."
+    statement: &gt;
+      CloudFront standard access logging disabled by design under
+      $0.00/mo constraint.
   - id: AVD-AWS-0011
-    statement: "CloudFront WAFv2 is conditionally attached when enable_cloudfront_free_plan = true; standalone PAYG WAF ($8/mo) is intentionally disabled under $0.00/mo constraint."
+    statement: &gt;
+      CloudFront WAFv2 is conditionally attached when
+      enable_cloudfront_free_plan = true; standalone PAYG WAF ($8/mo)
+      is intentionally disabled under $0.00/mo constraint.
   - id: AVD-AWS-0013
-    statement: "AWS mandates minimum_protocol_version = TLSv1 only when using the default *.cloudfront.net cert (domain_name == ''); custom domains enforce TLSv1.2_2021."</code></pre>
+    statement: &gt;
+      AWS mandates minimum_protocol_version = TLSv1 only when using
+      the default *.cloudfront.net cert (domain_name == ''); custom
+      domains enforce TLSv1.2_2021.</code></pre>
 
         <div class="overflow-x-auto">
           <table class="w-full text-left text-xs border-collapse">
@@ -496,17 +513,18 @@ misconfigurations:
           Lambda@Edge would solve it, but Lambda@Edge has no Always Free tier.
           <span class="text-ink">CloudFront Functions</span> (<span class="text-ink">cloudfront-js-2.0</span>)
           run in sub-millisecond viewer-request edge sandboxes and include 2 million free invocations every month.
-          Twenty-five lines in <span class="text-ink">infra/functions/url-rewrite.js</span> (PR #6) solved both
-          clean blog URLs and a short <span class="text-ink">/cv</span> redirect to
+          A short function in <span class="text-ink">infra/functions/url-rewrite.js</span> (PR #6) solved both
+          clean blog URLs and a case-insensitive <span class="text-ink">/cv</span> redirect to
           <span class="text-ink">cv.jurczak.site</span>:
         </p>
 
-        <pre class="bg-bg border border-hairline rounded-[2px] p-4 text-[11px] leading-relaxed text-ink overflow-x-auto"><code>// infra/functions/url-rewrite.js (cloudfront-js-2.0, Always Free up to 2M req/mo)
+        <pre class="bg-bg border border-hairline rounded-[2px] p-4 text-[11px] leading-relaxed text-ink overflow-x-auto"><code>// infra/functions/url-rewrite.js (cloudfront-js-2.0, 2M free/mo)
 function handler(event) {
   var request = event.request;
   var uri = request.uri;
+  var lowerUri = uri.toLowerCase();
 
-  if (uri === '/cv' || uri === '/cv/') {
+  if (lowerUri === '/cv' || lowerUri === '/cv/') {
     return {
       statusCode: 302,
       statusDescription: 'Found',
@@ -519,8 +537,11 @@ function handler(event) {
 
   if (uri.endsWith('/')) {
     request.uri += 'index.html';
-  } else if (!uri.includes('.')) {
-    request.uri += '.html';
+  } else {
+    var lastSegment = uri.slice(uri.lastIndexOf('/') + 1);
+    if (!lastSegment.includes('.')) {
+      request.uri += '.html';
+    }
   }
 
   return request;
@@ -530,8 +551,9 @@ function handler(event) {
           Because the function is plain JavaScript with no AWS SDK imports, CI syntax-checks it with
           <span class="text-ink">node --check</span> and runs unit tests over <span class="text-ink">/</span>,
           <span class="text-ink">/blog/</span>, <span class="text-ink">/blog/homelab</span>,
-          <span class="text-ink">/assets/styles.css</span>, and <span class="text-ink">/cv</span> before
-          Terraform ever touches CloudFront. Pair that with a dedicated TUI <span class="text-ink">404.html</span>
+          <span class="text-ink">/v1.0/page</span>, <span class="text-ink">/assets/styles.css</span>,
+          <span class="text-ink">/cv</span>, <span class="text-ink">/cv/</span>, and
+          <span class="text-ink">/CV</span> before Terraform ever touches CloudFront. Pair that with a dedicated TUI <span class="text-ink">404.html</span>
           for actual missing paths (300s TTL in PR #6), and the whole site behaves like a proper web server
           with zero origin compute, zero static AWS keys, and a billing dashboard that stays flat at $0.00.
         </p>
